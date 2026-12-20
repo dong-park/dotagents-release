@@ -1,0 +1,15 @@
+#!/bin/sh
+# q2: 인자 없으면 앱, `q2 hold …` 는 맡긴 일, `q2 d` 는 데몬을 띄운다.
+self="$0"
+while [ -L "$self" ]; do t="$(readlink "$self")"; case "$t" in /*) self="$t";; *) self="$(dirname "$self")/$t";; esac; done
+here="$(cd "$(dirname "$self")" && pwd)"
+node="$(command -v node 2>/dev/null)"
+[ -z "$node" ] && for c in $(ls -d "$HOME"/.local/share/fnm/node-versions/*/installation/bin/node "$HOME"/.nvm/versions/node/*/bin/node 2>/dev/null | sort -V -r) /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node; do [ -x "$c" ] && node="$c" && break; done
+[ -z "$node" ] && { echo "q2: node 를 찾지 못했다." >&2; exit 127; }
+case "$1" in
+  hold) shift; exec "$node" "$here/hold.mjs" "$@" ;;
+  d|daemon) shift; exec "$node" "$here/q2d.mjs" "$@" ;;
+  attach) exec "$node" "$here/q2d.mjs" "$@" ;;
+  # 앱: 코드가 바뀌어 75 로 끝나면 새 코드로 다시 띄운다(보던 대화는 ~/.q2/resume.json 으로 잇는다).
+  *) while :; do "$node" "$here/q2.mjs" "$@"; c=$?; [ "$c" = 75 ] || exit "$c"; done ;;
+esac

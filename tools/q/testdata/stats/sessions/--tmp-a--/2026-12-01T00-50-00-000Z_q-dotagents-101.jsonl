@@ -1,0 +1,3 @@
+{"type":"session"}
+{"type":"message","message":{"role":"assistant","content":[],"usage":{"input":1000,"cacheRead":0,"cacheWrite":0,"totalTokens":1100,"cost":{"input":0.1,"output":0.2,"cacheRead":0,"cacheWrite":0.1,"total":0.4}}}}
+{"type":"message","message":{"role":"assistant","content":[],"usage":{"input":100,"cacheRead":1000,"cacheWrite":0,"totalTokens":1200,"cost":{"input":0.1,"output":0.2,"cacheRead":0.1,"cacheWrite":0.1,"total":0.5}}}}

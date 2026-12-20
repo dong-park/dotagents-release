@@ -1,0 +1,895 @@
+// pi-background 0.4.11 (MIT, Thomas van Dongen) 사본. dotagents 가 바꾼 곳은 'dotagents:' 주석이 있다.
+import { closeSync, createWriteStream, fstatSync, mkdirSync, openSync, readSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+	type BashOperations,
+	createBashToolDefinition,
+	createLocalBashOperations,
+	type ExtensionAPI,
+	type ExtensionContext,
+	type ExtensionToolContext,
+} from "@earendil-works/pi-coding-agent";
+import { Key, type KeyId, matchesKey, stripTerminalSequences, truncateToWidth, type TuiMouseEvent, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
+import { Type } from "typebox";
+import { shortCommand } from "./command.ts";
+import { bgStatusSequence, rootStatusSequence } from "./status.ts";
+
+const TAIL_LINES = 20;
+const SCROLL_LINES = 1000;
+const TAIL_BYTES = 64 * 1024;
+// A bash command still running after this long moves to the background, so it no longer blocks the turn
+const AUTO_BACKGROUND_SECS = 120;
+const WAKE_DEBOUNCE_MS = 1000;
+const MAX_WAKES = 10;
+// A running job silent this long gets a sleepy face, since it may be stuck
+const SILENT_AFTER_MS = 10 * 60_000;
+const FINISHED_SHOWN_MS = 10_000;
+const PANEL_WIDTH = 15;
+// Finished jobs listed by /bg; older ones stay reachable as /bg <id>
+const MAX_LISTED_FINISHED = 10;
+// How long a bash command runs before the jobs line offers ctrl+b, so quick commands don't flash it
+const HINT_AFTER_MS = 3000;
+// How long finished results wait for jobs started alongside them before Pi is woken anyway
+const GROUP_HOLD_MS = 2 * 60_000;
+// Minutes a non-interactive run waits for running jobs before it exits anyway, unless settings.json sets "exitWait"
+const EXIT_WAIT_MINUTES = 30;
+// How often that wait looks again, short enough to notice a finishing job straight away
+const SETTLE_POLL_MS = 250;
+
+interface Job {
+	id: string;
+	command: string;
+	log: string;
+	started: number;
+	controller: AbortController;
+	status: "running" | "exited" | "killed" | "failed";
+	exitCode?: number | null;
+	ended?: number;
+	// The latest output line, shown while the job runs
+	lastLine?: string;
+	// When the job last printed anything
+	lastOutput?: number;
+	// The turn that started the job; jobs from the same turn are reported together
+	group: number;
+	// Started with wake_on, so it may run indefinitely and doesn't hold back the others
+	watched: boolean;
+}
+
+/** Reads up to the last lines from the final TAIL_BYTES of a log file without loading the whole file. */
+function tail(path: string, lines: number): string {
+	let fd: number;
+	try {
+		fd = openSync(path, "r");
+	} catch {
+		return "(no output)";
+	}
+	try {
+		const size = fstatSync(fd).size;
+		if (size === 0) return "(no output)";
+		const start = Math.max(0, size - TAIL_BYTES);
+		const buf = Buffer.alloc(size - start);
+		let text = buf.subarray(0, readSync(fd, buf, 0, buf.length, start)).toString("utf8");
+		// Start on a full line when the read began mid-line
+		if (start > 0) {
+			const nl = text.indexOf("\n");
+			if (nl >= 0) text = text.slice(nl + 1);
+		}
+		return text.trimEnd().split("\n").slice(-lines).join("\n") || "(no output)";
+	} finally {
+		closeSync(fd);
+	}
+}
+
+/** 45s, 12m30s, or 1h20m once seconds no longer matter. */
+function duration(ms: number): string {
+	const s = Math.round(ms / 1000);
+	if (s < 60) return `${s}s`;
+	if (s < 3600) return `${Math.floor(s / 60)}m${s % 60}s`;
+	return `${Math.floor(s / 3600)}h${Math.floor(s / 60) % 60}m`;
+}
+
+function elapsed(job: Job): string {
+	return duration((job.ended ?? Date.now()) - job.started);
+}
+
+function state(job: Job): string {
+	return job.status === "exited" ? `exit ${job.exitCode}` : job.status;
+}
+
+function summary(job: Job): string {
+	return `${job.id} [${state(job)}, ${elapsed(job)}] ${job.command}\n  log: ${job.log}`;
+}
+
+/** An output line as a terminal would last have shown it: without escape codes or control characters, and a progress bar redrawn with \r in its latest state only. */
+function cleanLine(line: string): string {
+	const shown = stripTerminalSequences(line).split("\r").filter((part) => part.trim()).at(-1) ?? "";
+	return shown.replace(/\t/g, "  ").replace(/[\x00-\x08\x0b-\x1f\x7f]/g, "").trimEnd();
+}
+
+/** The part of a command worth showing: its first line, without a leading cd, with a script path shortened to its name and at most 50 characters. */
+function shownCommand(command: string): string {
+	const shown = command
+		.split("\n")[0]
+		.replace(/^\s*(cd\s+("[^"]*"|'[^']*'|\S+)\s*(&&|;)\s*)+/, "")
+		// Leading settings such as PYTHONPATH=/some/src, which the path shortening below would cut at their last /
+		.replace(/^(\w+=("[^"]*"|'[^']*'|\S*)\s+)+/, "")
+		.replace(/^\S*\/(?=[^\s/]+(\s|$))/, "");
+	return shown.length > 50 ? `${shown.slice(0, 49)}…` : shown;
+}
+
+/** Compiles wake_on, accepting Python's (?i) prefix that models often write but JavaScript only takes as a flag. */
+function wakePattern(source: string): RegExp {
+	const insensitive = source.startsWith("(?i)");
+	return new RegExp(insensitive ? source.slice(4) : source, insensitive ? "i" : "");
+}
+
+/** Runs a command through the registered bash tool, such as a sandbox's, which another extension can't reach directly. */
+async function throughBash(ctx: ExtensionToolContext, command: string, signal: AbortSignal, onData: (d: Buffer) => void): Promise<{ exitCode: number | null }> {
+	let seen = "";
+	let sent = 0;
+	let full: string | undefined;
+	const pass = (d: Buffer) => {
+		sent += d.length;
+		if (d.length) onData(d);
+	};
+	// Once output outgrows the tail an update holds, bash saves all of it to a file, which is read from where the updates left off
+	const fromFile = () => {
+		if (!full) return;
+		let fd: number;
+		try {
+			fd = openSync(full, "r");
+		} catch {
+			// Not created yet; a later update or the read at the end gets it
+			return;
+		}
+		try {
+			const d = Buffer.alloc(Math.max(0, fstatSync(fd).size - sent));
+			pass(d.subarray(0, readSync(fd, d, 0, d.length, sent)));
+		} finally {
+			closeSync(fd);
+		}
+	};
+	const outcome = await ctx.executeTool("bash", { command }, {
+		signal,
+		onUpdate: (partial) => {
+			full ??= (partial.details as any)?.fullOutputPath;
+			if (full) return fromFile();
+			// Each update holds the output so far, or only its tail from a bash without the file; what follows the previous one is new
+			const text = partial.content.map((c: any) => c.text ?? "").join("");
+			const anchor = seen.slice(-256);
+			const found = text.lastIndexOf(anchor);
+			const at = text.startsWith(seen) ? seen.length : found < 0 ? 0 : found + anchor.length;
+			pass(Buffer.from(text.slice(at)));
+			seen = text;
+		},
+	});
+	// The file is complete only once bash has finished
+	fromFile();
+	if (signal.aborted) throw new Error("killed");
+	const text = outcome.result.content.map((c: any) => c.text ?? "").join("");
+	const code = (outcome.result.structuredContent as any)?.exit_code ?? /Command exited with code (\d+)$/.exec(text)?.[1];
+	if (code !== undefined) return { exitCode: Number(code) };
+	if (outcome.isError) throw new Error(text.trimEnd().split("\n").at(-1) || "bash failed");
+	return { exitCode: 0 };
+}
+
+/** Thrown by the bash operations below when a command moves to the background, carrying the job and its output so far. */
+class MovedToBackground extends Error {
+	constructor(readonly job: { id: string; log: string; started: number }, readonly output: string) {
+		super(`moved to background as ${job.id}`);
+	}
+}
+
+export default function (pi: ExtensionAPI) {
+	const jobs = new Map<string, Job>();
+	let next = 1;
+
+	// While Pi is working, the message is steered in before its next step instead of following up after the whole run,
+	// which for a long run left results hours late and woke Pi once per stale message when the run ended.
+	// triggerWakes counts those that ask for a turn, so a non-interactive run knows one is queued for it
+	let triggerWakes = 0;
+	// Jobs that have ended but not reported yet: the report waits for the log to close, so the exit wait must too
+	let ending = 0;
+	const wake = (content: string, details: { headline: string; last: string; error: boolean }, triggerTurn = true) => {
+		if (triggerTurn) triggerWakes++;
+		return pi.sendMessage({ customType: "background-job", content, display: details.error, details }, { triggerTurn, deliverAs: "steer" });
+	};
+
+	// Jobs started in the same turn usually belong together, like several benchmarks to compare. While some of them
+	// still run, a successful one's result is added to the conversation without waking Pi, so it answers once at the
+	// end instead of after each job. A job that runs on too long doesn't hold the others back for more than GROUP_HOLD_MS.
+	let turn = 0;
+	pi.on("turn_start", async () => {
+		turn++;
+	});
+	const holds = new Map<number, NodeJS.Timeout>();
+	const runningInGroup = (job: Job) =>
+		[...jobs.values()].filter((other) => other !== job && other.group === job.group && other.status === "running" && !other.watched);
+	const report = (job: Job, content: string, details: { headline: string; last: string; error: boolean }) => {
+		const others = job.watched ? [] : runningInGroup(job);
+		// Only Pi stops jobs, with bg_kill, so it already knows; the message is added without waking it again
+		if (job.status === "killed") {
+			if (others.length === 0) {
+				clearTimeout(holds.get(job.group));
+				holds.delete(job.group);
+			}
+			return wake(content, details, false);
+		}
+		// A failure wakes Pi straight away, so it can react before the rest of the group finishes
+		if (others.length === 0 || details.error) {
+			clearTimeout(holds.get(job.group));
+			holds.delete(job.group);
+			return wake(content, details);
+		}
+		wake(`${content}\n(Still running from the same turn: ${others.map((other) => other.id).join(", ")}; you'll be woken when they finish.)`, details, false);
+		if (holds.has(job.group)) return;
+		holds.set(job.group, setTimeout(() => {
+			holds.delete(job.group);
+			const still = runningInGroup(job);
+			if (still.length === 0) return;
+			wake(`Background jobs from the same turn are still running after ${GROUP_HOLD_MS / 60_000} minutes: ${still.map((other) => other.id).join(", ")}. The results of the ones that finished are above; you'll get a message when each of these finishes.`, {
+				headline: `${still.map((other) => other.id).join(", ")} still running`,
+				last: "",
+				error: false,
+			});
+		}, GROUP_HOLD_MS));
+	};
+
+	// Wakes the agent with output lines matching pattern, batched per second and capped per job
+	const watcher = (job: Job, pattern: RegExp) => {
+		let partial = "";
+		let pending: string[] = [];
+		let timer: NodeJS.Timeout | undefined;
+		let wakes = 0;
+		const flush = () => {
+			timer = undefined;
+			// Once the job has ended, its final message carries the log tail instead
+			if (job.status !== "running") return;
+			wakes++;
+			const capped = wakes === MAX_WAKES ? `\n(Reached ${MAX_WAKES} wake-ups; further matches are ignored, use bg_status to check.)` : "";
+			wake(`Background job ${job.id} output matched /${pattern.source}/ (still running):\n${pending.slice(-TAIL_LINES).join("\n")}${capped}`, {
+				headline: `${job.id} matched /${pattern.source}/`,
+				last: pending[pending.length - 1] ?? "",
+				error: false,
+			});
+			pending = [];
+		};
+		return (data: Buffer) => {
+			if (wakes >= MAX_WAKES) return;
+			const lines = (partial + data.toString("utf8")).split(/\r?\n|\r/);
+			partial = lines.pop() ?? "";
+			const hits = lines.filter((line) => pattern.test(line));
+			if (hits.length === 0) return;
+			pending.push(...hits);
+			timer ??= setTimeout(flush, WAKE_DEBOUNCE_MS);
+		};
+	};
+
+	// One line per running job above the input, with its elapsed time and latest output
+	const running = () => [...jobs.values()].filter((job) => job.status === "running");
+	// The top-right panel: running jobs, and finished ones for a few seconds, each as "bg3 (o_o)"
+	const panelJobs = () =>
+		[...jobs.values()].filter((job) => job.status === "running" || (job.ended !== undefined && Date.now() - job.ended < FINISHED_SHOWN_MS));
+	const face = (job: Job) => {
+		if (job.status === "running") {
+			if (Date.now() - (job.lastOutput ?? job.started) >= SILENT_AFTER_MS) return "(._.)";
+			return Math.floor(Date.now() / 500) % 8 === 0 ? "(-_-)" : "(o_o)";
+		}
+		if (job.status === "exited" && job.exitCode === 0) return "(^_^)";
+		if (job.status === "killed") return "(-.-)";
+		return "(x_x)";
+	};
+	// The job open in /bg, left out of the jobs line meanwhile so it isn't shown twice
+	let viewing: Job | undefined;
+	// "off" (the default; work-hint shows jobs in the input box instead), "full", "compact" without the output, set with "background": { "jobs": ... } in pi's settings.json
+	const jobsLine = () => (pi.getSettings() as { background?: { jobs?: string } }).background?.jobs ?? "off";
+	// Set with "background": { "exitWait": <minutes> }; 0 waits with no limit, for very long jobs, as opencode run does
+	const exitWaitMs = () => {
+		const minutes = (pi.getSettings() as { background?: { exitWait?: unknown } }).background?.exitWait;
+		if (typeof minutes !== "number" || minutes < 0) return EXIT_WAIT_MINUTES * 60_000;
+		return minutes === 0 ? Infinity : minutes * 60_000;
+	};
+	// Shortcut that moves a running bash command to the background, set with "background": { "key": ... } ("off" disables it)
+	const moveKey = (): KeyId | undefined => {
+		const raw = (pi.getSettings() as { background?: { key?: unknown } }).background?.key;
+		if (raw === false) return undefined;
+		if (typeof raw !== "string") return Key.ctrl("b");
+		const key = raw.trim().toLowerCase();
+		if (!key || key === "off") return undefined;
+		return key as KeyId;
+	};
+	// The widget is set once per session and redrawn in place: setting it again would move it below the widgets other
+	// extensions added since, while running jobs belong at the top, next to what Pi is doing now
+	let redrawJobs = () => {};
+	let closeJobsPanel = () => {};
+	let ticker: NodeJS.Timeout | undefined;
+	// dotagents: 도는 작업을 터미널 프로그램 상태와 task-title 에 알린다. 바뀐 때만 보낸다
+	let tuiMode = false;
+	let lastStatus = "";
+	// dotagents: 턴 밖에서만 루트 기록을 덮는다. 턴 안은 pi 본체가 working 을 보낸다
+	let agentActive = false;
+	let rootHeld = false;
+	const currentJobs = () => running().map((job) => ({ id: job.id, command: shortCommand(job.command, process.cwd()) }));
+	const syncRoot = () => {
+		if (!tuiMode || agentActive) return;
+		const now = currentJobs();
+		if (now.length === 0 && !rootHeld) return;
+		rootHeld = now.length > 0;
+		process.stdout.write(rootStatusSequence(now));
+	};
+	const reportRunning = () => {
+		const now = currentJobs();
+		const seq = bgStatusSequence(now);
+		if (seq === lastStatus) return;
+		lastStatus = seq;
+		pi.events.emit("pi-background:running", now.length);
+		if (tuiMode) process.stdout.write(seq);
+		syncRoot();
+	};
+	pi.on("agent_start", async () => {
+		agentActive = true;
+		rootHeld = false;
+	});
+	// 본체는 확장의 agent_settled 뒤에 done 을 보내므로 한 박자 늦게 덮는다
+	pi.on("agent_settled", async () => {
+		agentActive = false;
+		setTimeout(syncRoot, 0);
+	});
+	const showJobs = () => {
+		reportRunning();
+		// A running job's elapsed time and latest output change every second
+		if (running().length > 0) ticker ??= setInterval(() => redrawJobs(), 1000);
+		else {
+			clearInterval(ticker);
+			ticker = undefined;
+		}
+		redrawJobs();
+	};
+	// Running bash commands that the move shortcut can push to the background now, by tool call id, once they have run for
+	// HINT_AFTER_MS. Shared so pi-polish can show the hint under the command's row instead of in the jobs line.
+	const hinted = new Map<string, () => void>();
+	(globalThis as any)[Symbol.for("pi-background.movable")] = hinted;
+	// How many jobs are running, so pi-goal-loop waits for them before checking a goal
+	(globalThis as any)[Symbol.for("pi-background.running")] = () => running().length;
+	(globalThis as any)[Symbol.for("pi-background.moveKey")] = moveKey;
+	let stopMoveKey = () => {};
+	const find = (id: string): Job => {
+		const job = jobs.get(id);
+		if (!job) throw new Error(`No background job ${id}; known: ${[...jobs.keys()].join(", ") || "none"}`);
+		return job;
+	};
+
+	// Compact, Claude-Code-style rows instead of pi's default boxes: quiet grey once done, with a dot only while running
+	// or failed. A branch is "  └ text" in dim, with long and extra lines wrapped under the text instead of at the left edge
+	const branch = (theme: any, text: string, head?: string) => ({
+		invalidate() {},
+		render: (width: number) => [
+			...(head ? [truncateToWidth(head, width)] : []),
+			...wrapTextWithAnsi(text, Math.max(10, width - 4)).map((line, i) => theme.fg("dim", `${i === 0 ? "  └ " : "    "}${line}`)),
+		],
+	});
+	pi.registerMessageRenderer("background-job", (message, { expanded }, theme) => {
+		const d = (message.details ?? {}) as { headline?: string; last?: string; error?: boolean };
+		const title = `Background ${d.headline ?? ""}`;
+		const head = d.error ? theme.fg("error", "● ") + theme.fg("toolTitle", title) : `  ${theme.fg("dim", title)}`;
+		return branch(theme, expanded ? String(message.content) : (d.last ?? ""), head);
+	});
+	// One line, like pi-polish's shell rows; expanded (ctrl+o) shows the whole text, wrapped under the row
+	const row = (theme: any, text: string, context: any, full = text) => ({
+		invalidate() {},
+		render(width: number) {
+			const color = context.isError ? "error" : context.executionStarted && context.isPartial ? "accent" : undefined;
+			const mark = color ? theme.fg(color, "● ") : "  ";
+			const paint = (line: string) => theme.fg(color ? "toolTitle" : "dim", line);
+			if (!context.expanded) return [mark + paint(truncateToWidth(text, Math.max(10, width - 2)))];
+			return wrapTextWithAnsi(full, Math.max(10, width - 2)).map((line, i) => (i === 0 ? mark : "  ") + paint(line));
+		},
+	});
+	const note = (theme: any, result: any, expanded: boolean) => {
+		const text = result.content?.map((c: any) => c.text ?? "").join("\n") ?? "";
+		// Collapsed: first sentence only ("Started bg1"), without the log path
+		const short = text.split("\n")[0].split(";")[0];
+		return branch(theme, expanded ? text : short);
+	};
+
+	// Starts tracking a job: its output goes to a log and the jobs line, and Pi is told when run's promise settles.
+	// A bash command that moves to the background brings its start time and the output it printed before.
+	const startJob = (
+		command: string,
+		pattern: RegExp | undefined,
+		controller: AbortController,
+		run: (onData: (d: Buffer) => void) => Promise<{ exitCode: number | null }>,
+		earlier?: { started: number; output: Buffer; lastOutput?: number },
+	) => {
+		const id = `bg${next++}`;
+		const dir = join(tmpdir(), "pi-bg");
+		mkdirSync(dir, { recursive: true });
+		const log = join(dir, `${process.pid}-${id}.log`);
+		const out = createWriteStream(log);
+		const job: Job = { id, command, log, started: earlier?.started ?? Date.now(), controller, status: "running", group: turn, watched: Boolean(pattern) };
+		jobs.set(id, job);
+
+		const watch = pattern ? watcher(job, pattern) : undefined;
+		// dotagents: 개발 서버·ssh 터널처럼 원래 조용한 작업이 많아, 조용해져도 Pi 를 깨우거나 대화에 적지 않는다.
+		// 작업 줄만 다시 그려 'no output for' 를 보인다.
+		const silence = setTimeout(showJobs, SILENT_AFTER_MS);
+		const onData = (d: Buffer) => {
+			silence.refresh();
+			out.write(d);
+			watch?.(d);
+			job.lastOutput = Date.now();
+			const last = d.toString("utf8").split("\n").map(cleanLine).filter((line) => line.trim()).at(-1)?.trim();
+			if (last) job.lastLine = last;
+		};
+		if (earlier?.output.length) {
+			onData(earlier.output);
+			job.lastOutput = earlier.lastOutput;
+		}
+
+		run(onData)
+			.then(({ exitCode }) => {
+				job.status = "exited";
+				job.exitCode = exitCode;
+			})
+			.catch((err: Error) => {
+				job.status = controller.signal.aborted ? "killed" : "failed";
+				out.write(`\n[bg] ${err.message}\n`);
+			})
+			.finally(() => {
+				clearTimeout(silence);
+				job.ended = Date.now();
+				showJobs();
+				ending++;
+				out.end(() => {
+					ending--;
+					// A kill from session shutdown has no session left to notify
+					if (job.status === "killed" && !jobs.has(id)) return;
+					report(job, `Background job finished: ${summary(job)}\nLast lines:\n${tail(log, TAIL_LINES)}`, {
+						headline: `${id} ${job.status === "exited" ? `exited ${job.exitCode}` : job.status} · ${elapsed(job)}`,
+						last: tail(log, 1),
+						error: job.status !== "exited" || job.exitCode !== 0,
+					});
+				});
+			});
+
+		showJobs();
+		return job;
+	};
+
+	// Pi's bash, except that a command still running after AUTO_BACKGROUND_SECS becomes a background job
+	// instead of blocking the turn until it ends or times out. The command keeps running in the same
+	// process; its output so far goes to the job's log, and Pi gets the usual message when it exits.
+	const handoff = (local: BashOperations, toolCallId: string): BashOperations => ({
+		exec(command, cwd, options) {
+			// Pi's own check, which its exec would otherwise have made
+			if (options.timeout !== undefined && !(Number.isFinite(options.timeout) && options.timeout > 0)) {
+				return Promise.reject(new Error("Invalid timeout: must be a finite number of seconds"));
+			}
+			const started = Date.now();
+			// Its own signal, so a job outlives the turn; until then the turn's abort is passed on
+			const controller = new AbortController();
+			const forward = () => controller.abort();
+			if (options.signal?.aborted) controller.abort();
+			options.signal?.addEventListener("abort", forward, { once: true });
+			// The output so far goes to the job's log; only its last TAIL_BYTES are kept, like the log tails
+			let earlier = Buffer.alloc(0);
+			let lastOutput: number | undefined;
+			let sink = (d: Buffer) => {
+				earlier = Buffer.concat([earlier, d]).subarray(-TAIL_BYTES);
+				lastOutput = Date.now();
+				options.onData(d);
+			};
+			const env = { ...(options.env ?? process.env), PYTHONUNBUFFERED: "1" };
+			// A timeout moves the command to the background sooner rather than stopping it, so its work isn't lost
+			const after = Math.min(options.timeout ?? AUTO_BACKGROUND_SECS, AUTO_BACKGROUND_SECS);
+			const running = local.exec(command, cwd, { onData: (d) => sink(d), signal: controller.signal, env });
+			return new Promise((resolve, reject) => {
+				let timer: NodeJS.Timeout | undefined;
+				let hint: NodeJS.Timeout | undefined;
+				const settle = () => {
+					clearTimeout(timer);
+					clearTimeout(hint);
+					options.signal?.removeEventListener("abort", forward);
+					if (hinted.delete(toolCallId)) redrawJobs();
+				};
+				const move = () => {
+					settle();
+					const output = earlier;
+					const job = startJob(command, undefined, controller, (onData) => {
+						sink = onData;
+						return running;
+					}, { started, output, lastOutput });
+					reject(new MovedToBackground(job, output.toString("utf8")));
+				};
+				timer = setTimeout(move, after * 1000);
+				hint = setTimeout(() => {
+					if (!moveKey()) return;
+					hinted.set(toolCallId, move);
+					redrawJobs();
+				}, HINT_AFTER_MS);
+				running.then(resolve, reject).finally(settle);
+			});
+		},
+	});
+	// Only Pi's own bash is wrapped; one that another extension replaced, such as a sandbox's, is left alone. By
+	// session_start every extension has registered its tools, whichever order they loaded in.
+	let wrapped = false;
+	// bg_run then runs its jobs through that bash, so they stay inside such a sandbox
+	let foreignBash = false;
+	pi.on("session_start", async () => {
+		if (wrapped) return;
+		foreignBash = !pi.getAllTools().find((tool) => tool.name === "bash")?.sourceInfo.path.startsWith("builtin:");
+		if (foreignBash) return;
+		wrapped = true;
+		const pisBash = createBashToolDefinition(process.cwd());
+		pi.registerTool({
+			...pisBash,
+			promptGuidelines: [
+				...(pisBash.promptGuidelines ?? []),
+				`A bash command still running after ${AUTO_BACKGROUND_SECS} seconds, or after its timeout if that is shorter, moves to the background on its own, as if started with bg_run, and you get its job id instead of its output; it is not stopped. Still start a command you expect to take that long with bg_run, so you choose wake_on and the turn isn't held up first.`,
+			],
+			async execute(toolCallId, params, signal, onUpdate, ctx) {
+				// Built per call from the same settings Pi builds its own bash from
+				const { shellPath, shellCommandPrefix } = pi.getSettings();
+				const bash = createBashToolDefinition(ctx.cwd, { commandPrefix: shellCommandPrefix, operations: handoff(createLocalBashOperations({ shellPath }), toolCallId) });
+				try {
+					return await bash.execute(toolCallId, params, signal, onUpdate, ctx);
+				} catch (err) {
+					if (!(err instanceof MovedToBackground)) throw err;
+					const { id, log, started } = err.job;
+					const soFar = err.output.trimEnd().split("\n").slice(-TAIL_LINES).join("\n") || "(no output)";
+					const text = `Still running after ${duration(Date.now() - started)}, so it moved to the background as ${id}. You will be notified when it exits; check it with bg_status, or stop it with bg_kill if it shouldn't take this long.\nOutput so far:\n${soFar}\nlog: ${log}`;
+					return { content: [{ type: "text", text }], details: undefined };
+				}
+			},
+		});
+	});
+
+	pi.registerTool({
+		name: "bg_run",
+		label: "Background",
+		description:
+			"Start a shell command in the background and return immediately with a job id. Output goes to a log file. " +
+			"When the command exits you automatically receive a message with its exit code and the last log lines, so do not poll or sleep waiting for it.",
+		promptSnippet: "Run long shell commands (downloads, builds, long test suites) in the background",
+		promptGuidelines: [
+			"Use bg_run instead of bash for any command that may take longer than about 30 seconds, in particular: downloading large files, datasets, dumps or model weights; " +
+				"installing heavy packages (torch, tensorflow, CUDA libraries, transformers, large requirement sets) or creating environments with them; cloning large repositories; " +
+				"builds, compiles and docker builds; full test suites of non-trivial projects; training, evaluation, benchmark and data-processing scripts; and anything that sleeps, waits or polls.",
+			"Run quick checks, short scripts and test files that likely finish within a minute with bash, even when you're not sure: their result is needed now, and each bg_run job reports back as a separate message.",
+			"After bg_run, continue with independent work or end your turn; a message with the exit code and log tail arrives automatically when the job exits, so never sleep, poll or tail the log to wait for it.",
+			"Keep using bash for quick commands whose output you need right away, such as git, ls, cat, grep, find, file inspection and short checks.",
+			"Pass wake_on only when you must act before a bg_run job ends, such as a server becoming ready to test against, or when the user asked to follow its progress. Make it a pattern for that one event, which matches once, not a line the job prints for every item, file, epoch or step. To report a job's result, leave wake_on out: the exit message already brings the exit code and last lines.",
+			"Don't redirect a bg_run command's output to a file (> file, 2>&1, nohup): bg_run already saves all of it to the job's log, and redirecting hides the job's progress from the user and from wake_on. If the output should be kept, tell the user where the job's log is.",
+			"bg_run starts only after the other tool calls in the same reply have finished, so editing a file and starting a job that uses it in one reply is safe.",
+			"Use bg_status to check progress of a bg_run job and bg_kill to stop one.",
+			"Unless the user explicitly asks for that bash command, never wait, poll or sleep in bash (while/until loops with sleep, watch, repeated status checks), not even as part of a larger command; start the wait with bg_run and pass wake_on to be woken when the awaited output appears.",
+			"Unless the user explicitly asks otherwise, start long-running processes (training or evaluation runs, servers, watchers) with bg_run, not with & or nohup in bash followed by sleep.",
+		],
+		// Runs after the edits in the same reply, so the job starts from the code pi just wrote
+		executionMode: "sequential",
+		renderShell: "self",
+		renderCall: (args: any, theme, context) => {
+			const command = String(args?.command ?? "");
+			// Collapsed, without leading settings such as PYTHONPATH=/some/src, like the jobs line; ctrl+o shows them
+			const short = shortCommand(command, args?.cwd ?? process.cwd()).replace(/^(\w+=("[^"]*"|'[^']*'|\S*)\s+)+/, "");
+			return row(theme, `Background $ ${short}`, context, `Background $ ${command.trim()}`);
+		},
+		renderResult: (result, { expanded }, theme) => note(theme, result, expanded),
+		parameters: Type.Object({
+			command: Type.String({ description: "Shell command to run" }),
+			cwd: Type.Optional(Type.String({ description: "Working directory (defaults to the session cwd)" })),
+			wake_on: Type.Optional(
+				Type.String({
+					description: `Regex; also wake you while the job runs whenever an output line matches, e.g. 'listening on|ready'. Matches within a second are batched; at most ${MAX_WAKES} wake-ups per job.`,
+				}),
+			),
+		}),
+		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
+			// Models use a job that sleeps first as a timer, to wait for another job, although they're woken when it exits
+			if (/^\s*sleep\s+[\d.]+[smh]?\s*($|;|&&|\n)/.test(params.command)) {
+				throw new Error("Don't start a job with sleep to wait: you're woken automatically when a background job exits or its output matches wake_on. Run the command itself, or end your turn to wait.");
+			}
+			const pattern = params.wake_on ? wakePattern(params.wake_on) : undefined;
+			const controller = new AbortController();
+			// The same shell and command prefix as Pi's own bash, from settings.json; without shellPath, Windows can pick WSL's bash
+			const { shellPath, shellCommandPrefix } = pi.getSettings();
+			const ops = createLocalBashOperations({ shellPath });
+			// Output goes to a pipe, where Python would buffer prints until it exits; unbuffered, the latest line and wake_on stay live
+			const command = `export PYTHONUNBUFFERED=1; ${params.command}`;
+			const { id, log } = startJob(params.command, pattern, controller, (onData) =>
+				foreignBash
+					? throughBash(ctx, params.cwd ? `cd '${params.cwd.replace(/'/g, `'\\''`)}' && ${command}` : command, controller.signal, onData)
+					: ops.exec(shellCommandPrefix ? `${shellCommandPrefix}\n${command}` : command, params.cwd ?? ctx.cwd, { onData, signal: controller.signal }),
+			);
+			return { content: [{ type: "text", text: `Started ${id}; log: ${log}. You will be notified when it exits.` }], details: { id, log } };
+		},
+	});
+
+	pi.registerTool({
+		name: "bg_status",
+		label: "Background status",
+		description: "List background jobs, or show one job's state and the tail of its log.",
+		renderShell: "self",
+		renderCall: (args: any, theme, context) => row(theme, `Background status ${args?.id ?? "(all)"}`, context),
+		renderResult: (result, { expanded }, theme) => note(theme, result, expanded),
+		parameters: Type.Object({
+			id: Type.Optional(Type.String({ description: "Job id such as bg1; omit to list all jobs" })),
+			lines: Type.Optional(Type.Number({ description: `Log lines to show (default ${TAIL_LINES})` })),
+		}),
+		async execute(_toolCallId, params) {
+			if (!params.id) {
+				const text = [...jobs.values()].map(summary).join("\n") || "No background jobs.";
+				return { content: [{ type: "text", text }], details: {} };
+			}
+			const job = find(params.id);
+			return { content: [{ type: "text", text: `${summary(job)}\n${tail(job.log, params.lines ?? TAIL_LINES)}` }], details: {} };
+		},
+	});
+
+	pi.registerTool({
+		name: "bg_kill",
+		label: "Background kill",
+		description: "Stop a running background job and its child processes.",
+		renderShell: "self",
+		renderCall: (args: any, theme, context) => row(theme, `Background kill ${args?.id ?? ""}`, context),
+		renderResult: (result, { expanded }, theme) => note(theme, result, expanded),
+		parameters: Type.Object({ id: Type.String({ description: "Job id such as bg1" }) }),
+		async execute(_toolCallId, params) {
+			const job = find(params.id);
+			if (job.status !== "running") return { content: [{ type: "text", text: `${job.id} already ${job.status}` }], details: {} };
+			job.controller.abort();
+			return { content: [{ type: "text", text: `Stopping ${job.id}` }], details: {} };
+		},
+	});
+
+	// "/bg 2" works as well as "/bg bg2"
+	const normalizeJobId = (raw: string) => raw.trim().toLowerCase().replace(/^(\d+)$/, "bg$1");
+
+	let viewerOpen = false;
+	// Shows a job's output in place of the input until esc, refreshed every second while it runs
+	const showJob = async (args: string, ctx: ExtensionContext) => {
+		if (!ctx.hasUI || viewerOpen) return;
+		const trimmed = args.trim();
+		const killMatch = /^kill(?:\s+(.+))?$/i.exec(trimmed);
+		if (killMatch) {
+			const idArg = killMatch[1]?.trim();
+			if (!idArg) return ctx.ui.notify("Usage: /bg kill <id>", "info");
+			const target = jobs.get(normalizeJobId(idArg));
+			if (!target) return ctx.ui.notify(`No background job ${idArg}; there's ${[...jobs.keys()].join(", ") || "none"}`, "warning");
+			if (target.status !== "running") return ctx.ui.notify(`${target.id} already ${target.status}`, "info");
+			target.controller.abort();
+			return ctx.ui.notify(`Stopping ${target.id}`, "info");
+		}
+		if (jobs.size === 0) return ctx.ui.notify("No background jobs yet", "info");
+		const wanted = trimmed ? normalizeJobId(trimmed) : "";
+		let job: Job | undefined = wanted ? jobs.get(wanted) : jobs.size === 1 ? [...jobs.values()][0] : undefined;
+		if (wanted && !job) return ctx.ui.notify(`No background job ${trimmed}; there's ${[...jobs.keys()].join(", ")}`, "warning");
+		viewerOpen = true;
+		try {
+			while (true) {
+				if (!job) {
+					const all = [...jobs.values()].reverse();
+					// Running jobs first, then the latest finished ones
+					const listed = [...all.filter((other) => other.status === "running"), ...all.filter((other) => other.status !== "running").slice(0, MAX_LISTED_FINISHED)];
+					// Matched by position, since the elapsed time in a label changes while the list is open
+					// Ids and commands padded to one width, so the states and times line up
+					const idWidth = Math.max(...listed.map((other) => other.id.length));
+					const commandWidth = Math.max(...listed.map((other) => shownCommand(other.command).length));
+					const options = listed.map((other) => `${other.id.padEnd(idWidth)} ${shownCommand(other.command).padEnd(commandWidth)} · ${state(other)} · ${elapsed(other)}`);
+					job = listed[options.indexOf((await ctx.ui.select("Background jobs", options)) ?? "")];
+					if (!job) return;
+				}
+				const shown = job;
+				viewing = shown;
+				redrawJobs();
+				const log = shown.log.replace(homedir(), "~");
+				const action = await ctx.ui.custom<"back" | "close">((tui, theme, _kb, done) => {
+					// null follows the bottom as new output arrives; a number pins the top visible line while scrolling
+					let scrollTop: number | null = null;
+					let confirmKill = false;
+					const readLines = () => {
+						const text = tail(shown.log, SCROLL_LINES);
+						return text === "(no output)" ? [] : text.split("\n");
+					};
+					// At most half the terminal, so the conversation above stays in view
+					const pageHeight = () => Math.max(3, Math.min(TAIL_LINES, Math.floor(tui.terminal.rows / 2)));
+					const scroll = (delta: number) => {
+						const maxTop = Math.max(0, readLines().length - pageHeight());
+						const current = scrollTop === null ? maxTop : Math.min(scrollTop, maxTop);
+						const target = Math.max(0, Math.min(maxTop, current + delta));
+						scrollTop = target >= maxTop ? null : target;
+						tui.requestRender();
+					};
+					const timer = setInterval(() => tui.requestRender(), 1000);
+					return {
+						dispose: () => clearInterval(timer),
+						invalidate() {},
+						handleInput: (data: string) => {
+							if (confirmKill) {
+								confirmKill = false;
+								if (data === "x" && shown.status === "running") shown.controller.abort();
+								return tui.requestRender();
+							}
+							if (matchesKey(data, Key.escape) || matchesKey(data, Key.ctrl("c")) || data === "q") return done("close");
+							if ((matchesKey(data, Key.left) || matchesKey(data, Key.backspace)) && jobs.size > 1) return done("back");
+							if (data === "x" && shown.status === "running") {
+								confirmKill = true;
+								return tui.requestRender();
+							}
+							const page = pageHeight();
+							if (matchesKey(data, Key.up)) return scroll(-1);
+							if (matchesKey(data, Key.down)) return scroll(1);
+							if (matchesKey(data, Key.pageUp)) return scroll(-page);
+							if (matchesKey(data, Key.pageDown)) return scroll(page);
+							if (matchesKey(data, Key.home)) {
+								scrollTop = readLines().length > page ? 0 : null;
+								return tui.requestRender();
+							}
+							if (matchesKey(data, Key.end)) {
+								scrollTop = null;
+								return tui.requestRender();
+							}
+						},
+						// Clicking the title row closes it again, like a click opened it from the jobs line
+						handleMouse: (event: TuiMouseEvent) => {
+							if (event.type === "wheel" && event.wheelDelta) {
+								scroll(event.wheelDelta);
+								return { handled: true };
+							}
+							if (event.type !== "click" || event.button !== "left" || event.y !== 1) return undefined;
+							done("close");
+							return { handled: true };
+						},
+						render(width: number) {
+							if (confirmKill && shown.status !== "running") confirmKill = false;
+							const color = shown.status === "running" ? "accent" : shown.status === "exited" && shown.exitCode === 0 ? "success" : "error";
+							const title = theme.fg(color, " ● ") + theme.fg("toolTitle", `${shown.id} ${shownCommand(shown.command)}`);
+							const status = theme.fg("muted", `${state(shown)} · ${elapsed(shown)} `);
+							const gap = Math.max(1, width - visibleWidth(title) - visibleWidth(status));
+							const lines = readLines();
+							const page = pageHeight();
+							const maxTop = Math.max(0, lines.length - page);
+							const top = scrollTop === null ? maxTop : Math.min(scrollTop, maxTop);
+							const slice = lines.slice(top, top + page);
+							const output = slice.length === 0 ? [theme.fg("dim", theme.italic("   no output yet"))] : slice.map((line) => `   ${cleanLine(line)}`);
+							const footer = confirmKill
+								? theme.fg("warning", ` press x again to kill ${shown.id}`)
+								: theme.fg(
+										"dim",
+										` ${[
+											maxTop > 0 ? `↑↓ ${top + 1}–${top + slice.length}/${lines.length}` : "",
+											shown.status === "running" ? "x kill" : "",
+											jobs.size > 1 ? "← list" : "",
+											"esc close",
+											log,
+										]
+											.filter(Boolean)
+											.join(" · ")}`,
+									);
+							return [
+								theme.fg("borderMuted", "─".repeat(width)),
+								title + " ".repeat(gap) + status,
+								...output,
+								footer,
+								theme.fg("borderMuted", "─".repeat(width)),
+							].map((line) => truncateToWidth(line, width));
+						},
+					};
+				});
+				viewing = undefined;
+				redrawJobs();
+				if (action !== "back") return;
+				job = undefined;
+			}
+		} finally {
+			viewerOpen = false;
+			viewing = undefined;
+			redrawJobs();
+		}
+	};
+	pi.registerCommand("bg", {
+		description: "Show or stop a background job",
+		getArgumentCompletions: (prefix) => {
+			const lower = prefix.trimStart().toLowerCase();
+			if (lower.startsWith("kill ")) {
+				const rest = lower.slice(5).trim();
+				const matching = running().filter((job) => job.id.startsWith(rest));
+				return matching.length ? matching.map((job) => ({ value: `kill ${job.id}`, label: `kill ${job.id}`, description: shownCommand(job.command) })) : null;
+			}
+			const matching = [...jobs.values()].filter((job) => job.id.startsWith(lower.trim()));
+			const items = matching.map((job) => ({ value: job.id, label: job.id, description: `${shownCommand(job.command)} · ${state(job)}` }));
+			if ("kill".startsWith(lower.trim()) && running().length > 0) {
+				items.push({ value: "kill ", label: "kill <id>", description: "Stop a running background job" });
+			}
+			return items.length ? items : null;
+		},
+		handler: showJob,
+	});
+	// "/bg3" without the space isn't a command, so pi would send it to the model as a message; open the job instead
+	pi.on("input", async (event, ctx) => {
+		const id = event.text.trim().match(/^\/(bg\d+)$/i)?.[1];
+		if (!id || !jobs.has(id.toLowerCase())) return { action: "continue" };
+		await showJob(id, ctx);
+		return { action: "handled" };
+	});
+
+	pi.on("session_start", async (_event, ctx) => {
+		tuiMode = ctx.mode === "tui";
+		if (ctx.mode === "tui") {
+			// Pinned to the top right over the transcript, so it takes no row and doesn't push the input up and down
+			closeJobsPanel();
+			void ctx.ui.custom<void>(
+				(tui, theme, _kb, done) => {
+					redrawJobs = () => tui.requestRender();
+					closeJobsPanel = () => {
+						closeJobsPanel = () => {};
+						done();
+					};
+					// Its own clock: faces blink, and finished jobs leave after FINISHED_SHOWN_MS
+					const clock = setInterval(() => {
+						if (panelJobs().length > 0) tui.requestRender();
+					}, 500);
+					return {
+						invalidate() {},
+						render(width: number) {
+							const shown = panelJobs();
+							if (jobsLine() === "off" || shown.length === 0) return [];
+							const inner = width - 2;
+							const edge = (text: string) => theme.bg("userMessageBg", theme.fg("dim", text));
+							const top = `╭ jobs ${"─".repeat(Math.max(0, inner - 6))}╮`;
+							const rows = shown.map((job) => {
+								const text = truncateToWidth(` ${job.id} ${face(job)}`, inner).padEnd(inner);
+								return edge("│") + theme.bg("userMessageBg", theme.fg("text", text)) + edge("│");
+							});
+							return [edge(top), ...rows, edge(`╰${"─".repeat(inner)}╯`)];
+						},
+						dispose() {
+							clearInterval(clock);
+						},
+					};
+				},
+				// pi-fold drops every kitty image from the screen while an overlay is visible, so hide the panel when it has no rows
+				{ overlay: true, overlayOptions: { anchor: "top-right", width: PANEL_WIDTH, margin: { top: 1, right: 1 }, nonCapturing: true, visible: () => jobsLine() !== "off" && panelJobs().length > 0 } },
+			);
+			stopMoveKey();
+			stopMoveKey = ctx.ui.onTerminalInput((data) => {
+				const key = moveKey();
+				if (!key || hinted.size === 0 || !matchesKey(data, key)) return undefined;
+				for (const move of [...hinted.values()]) move();
+				return { consume: true };
+			});
+		}
+		// After /reload or a resume, carry on after the ids already in the conversation so "bg3" keeps meaning one job
+		for (const entry of ctx.sessionManager.getBranch()) {
+			const msg = entry.type === "message" ? (entry.message as any) : undefined;
+			const n = Number(/^bg(\d+)$/.exec(msg?.role === "toolResult" && msg.toolName === "bg_run" ? String(msg.details?.id) : "")?.[1]);
+			if (n >= next) next = n + 1;
+		}
+	});
+
+	// pi -p and --mode json exit as soon as the agent settles, and session_shutdown stops the jobs with it, so wait for
+	// them here instead: a queued wake makes Pi continue and read the result. RPC waits too when its caller asked for it
+	// with PI_BACKGROUND_SETTLE_WAIT=1; the TUI never waits, someone is chatting there
+	// Jobs started with wake_on, such as a dev server, may never end, so they never hold the exit
+	pi.on("agent_before_settle", async (_event, ctx) => {
+		if (ctx.mode !== "print" && ctx.mode !== "json" && !(ctx.mode === "rpc" && process.env.PI_BACKGROUND_SETTLE_WAIT === "1")) return;
+		const seen = triggerWakes;
+		const until = Date.now() + exitWaitMs();
+		while ((running().some((job) => !job.watched) || ending > 0) && triggerWakes === seen && Date.now() < until) {
+			await new Promise((resolve) => setTimeout(resolve, SETTLE_POLL_MS));
+		}
+	});
+
+	pi.on("session_shutdown", async () => {
+		clearInterval(ticker);
+		for (const timer of holds.values()) clearTimeout(timer);
+		holds.clear();
+		for (const job of jobs.values()) {
+			if (job.status === "running") job.controller.abort();
+		}
+		jobs.clear();
+		reportRunning();
+	});
+}

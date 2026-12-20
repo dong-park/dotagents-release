@@ -1,0 +1,6 @@
+#!/bin/bash
+# 커밋할 산문 파일이 prose-ratchet 기준선을 넘으면 커밋을 막는다. 켜기: git config core.hooksPath .githooks
+cd "$(git rev-parse --show-toplevel)" || exit 0
+files=$(git diff --cached --name-only --diff-filter=AM | grep -E '^(skills/[^/]+/SKILL\.md|global/AGENTS\.md|output-styles/.*\.md)$')
+[ -z "$files" ] && exit 0
+python3 scripts/prose-ratchet.py --check $files || { echo "prose-ratchet: 위반이 늘었다. 문장을 고치거나 scripts/prose-ratchet.py --update <파일> 로 기준선을 내려라." >&2; exit 1; }

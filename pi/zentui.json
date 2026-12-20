@@ -1,0 +1,31 @@
+{
+  "components": {
+    "editor": {
+      "enabled": false,
+      "style": "accent-rail"
+    },
+    "footer": {
+      "style": "starship",
+      "modelLabel": "name",
+      "styles": {
+        "starship": {
+          "format": "$cwd( on $git_branch)$fill$model( $thinkingLevel)$sep$context($sep$limits)",
+          "compactFormat": "$cwd$fill$model$wrap_sep$context$wrap_sep($limits)",
+          "contextStyle": "text+gauge",
+          "variables": {
+            "limits": "dotagents/provider-limits:limits"
+          }
+        }
+      }
+    },
+    "userMessages": {
+      "enabled": false
+    },
+    "workingLine": {
+      "turnSummaryFormat": "✻ $turn_duration$join_sep(thought $thought_duration)$join_sep(↓$output_tokens)",
+      "colors": {
+        "turnSummary": "bright-black"
+      }
+    }
+  }
+}

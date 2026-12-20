@@ -1,0 +1,8 @@
+#!/bin/sh
+# task-title.ts 가 쓰는 제목 '<▶|✓> 리포/브랜치 · 요청' 을 나눈다. 다른 제목은 빈칸이다.
+exec jq -c '
+  def parts: (.title // "") | capture("^[▶✓] (?<branch>[^/ ]+/\\S+) · (?<task>.*)$")?;
+  {
+    contract: 1,
+    rows: (.rows | map({key, value: {fields: ((parts // {branch: null, task: null}) | {branch, task})}}) | from_entries)
+  }'

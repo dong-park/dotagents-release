@@ -1,0 +1,11 @@
+# q tick 을 한 번 돌린다. q-tick.timer 가 1분마다 부른다.
+[Unit]
+Description=q tick: 리포마다 스펙 큐에서 다음 일을 맡긴다
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/bin/q tick
+TimeoutStartSec=120
+# tick 이 끝나도 뒤에서 도는 요약 pi 를 죽이지 않는다. 기본(control-group)은 남은 프로세스를 모두 죽인다.
+KillMode=process

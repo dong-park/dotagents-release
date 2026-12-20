@@ -1,0 +1,12 @@
+name = "pi-title"
+contract = 1
+description = "pi 창 제목 '▶ 리포/브랜치 · 요청' 을 리포/브랜치와 요청 두 칸으로 나눈다"
+cmd = ["./adapter"]
+every = 2
+timeout = 1
+[[fields]]
+name = "branch"
+title = "BRANCH"
+[[fields]]
+name = "task"
+title = "TASK"

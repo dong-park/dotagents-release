@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+# cct — dotagents TUI
+#
+# Interactive manager for ~/dotagents skills, CLAUDE.md, and git.
+# Requires: fzf, $EDITOR (or falls back to vim).
+#
+# Usage:
+#   bash ~/dotagents/gui/cct
+#   ~/dotagents/gui/cct            (after chmod +x)
+#   alias cct=~/dotagents/gui/cct  (in ~/.zshrc, suggested)
+
+set -euo pipefail
+
+# ─── paths ─────────────────────────────────────────────────────────
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+SKILLS="$ROOT/skills"
+CLAUDEMD="$ROOT/CLAUDE.md"
+ARCHIVE="$HOME/.claude/_archive"
+
+EDITOR_BIN="${EDITOR:-vim}"
+
+# ─── pre-flight ────────────────────────────────────────────────────
+need() { command -v "$1" >/dev/null 2>&1 || { echo "Missing: $1" >&2; exit 1; }; }
+need fzf
+need git
+[ -d "$SKILLS" ]   || { echo "Not found: $SKILLS" >&2; exit 1; }
+[ -f "$CLAUDEMD" ] || { echo "Not found: $CLAUDEMD" >&2; exit 1; }
+
+# ─── helpers ───────────────────────────────────────────────────────
+header() { printf "\n\033[1;36m== %s ==\033[0m\n" "$*"; }
+info()   { printf "\033[2m%s\033[0m\n" "$*"; }
+warn()   { printf "\033[33m%s\033[0m\n" "$*"; }
+ok()     { printf "\033[32m%s\033[0m\n" "$*"; }
+
+press_enter() { printf "\n"; read -r -p "Press Enter to continue..." _; }
+
+# Extract description: line after frontmatter "description:"
+desc_of() {
+  local file="$1"
+  awk '/^description:/{sub(/^description:[[:space:]]*/,""); print; exit}' "$file" 2>/dev/null
+}
+
+# ─── actions ───────────────────────────────────────────────────────
+
+list_skills() {
+  header "Skills (in skills/)"
+  for d in "$SKILLS"/*/; do
+    [ -d "$d" ] || continue
+    local name="$(basename "$d")"
+    local skill_md="$d/SKILL.md"
+    if [ -f "$skill_md" ]; then
+      local desc; desc="$(desc_of "$skill_md")"
+      printf "  \033[1m%-12s\033[0m  %s\n" "$name" "${desc:0:80}"
+    else
+      printf "  \033[1m%-12s\033[0m  \033[2m(no SKILL.md)\033[0m\n" "$name"
+    fi
+  done
+  press_enter
+}
+
+edit_file() {
+  header "Edit skill/CLAUDE.md"
+  local target
+  target=$(
+    {
+      printf "CLAUDE.md\t%s\n" "$CLAUDEMD"
+      for d in "$SKILLS"/*/; do
+        [ -f "$d/SKILL.md" ] && printf "skill: %s\t%s\n" "$(basename "$d")" "$d/SKILL.md"
+      done
+    } | fzf --delimiter=$'\t' --with-nth=1 --preview 'cat {2}' --preview-window=right:60%:wrap \
+            --prompt="Edit > " --height=80% --border
+  ) || return 0
+  local path; path="$(echo "$target" | cut -f2)"
+  [ -n "$path" ] && "$EDITOR_BIN" "$path"
+}
+
+create_skill() {
+  header "Create new skill"
+  local name
+  read -r -p "Skill name (lowercase, no slash): " name
+  [ -z "$name" ] && { warn "Cancelled."; return 0; }
+  if [ -e "$SKILLS/$name" ]; then
+    warn "Already exists: $SKILLS/$name"
+    return 0
+  fi
+  local desc
+  read -r -p "One-line description: " desc
+
+  mkdir -p "$SKILLS/$name"
+  cat > "$SKILLS/$name/SKILL.md" <<EOF
+---
+name: $name
+description: ${desc:-TODO}
+allowed-tools: Read Grep Glob Bash
+---
+
+# $name
+
+TODO: 본문 작성.
+
+## 사용법
+
+\`\`\`
+/$name [arguments]
+\`\`\`
+
+## 절차
+
+1. ...
+2. ...
+
+## Gate / 검증
+
+- [ ] ...
+EOF
+
+  ok "Created:"
+  printf "  %s\n" "$SKILLS/$name/SKILL.md"
+  printf "\nOpen in editor? [Y/n] "
+  read -r ans
+  case "${ans:-Y}" in
+    [Yy]*|"") "$EDITOR_BIN" "$SKILLS/$name/SKILL.md" ;;
+  esac
+}
+
+git_status() {
+  header "git status"
+  ( cd "$ROOT" && git status )
+  press_enter
+}
+
+git_commit() {
+  header "git commit"
+  ( cd "$ROOT"
+    if git diff --cached --quiet && git diff --quiet; then
+      warn "No changes to commit."
+      press_enter; return 0
+    fi
+    git status --short
+    printf "\nStage all (a) / select with fzf (s) / cancel (c)? [a/s/c]: "
+    read -r mode
+    case "$mode" in
+      a|A|"") git add -A ;;
+      s|S)
+        local files
+        files=$(git status --porcelain | awk '{print $2}' | fzf -m --prompt="Stage > " --height=60%) || return 0
+        [ -n "$files" ] && echo "$files" | xargs -I{} git add "{}"
+        ;;
+      *) info "Cancelled."; return 0 ;;
+    esac
+    printf "\nCommit message (empty = open editor, Ctrl-C to cancel): "
+    read -r msg
+    if [ -z "$msg" ]; then
+      git commit || { warn "Commit aborted."; return 0; }
+    else
+      git commit -m "$msg" || { warn "Commit failed."; return 0; }
+    fi
+    ok "Committed."
+  )
+  press_enter
+}
+
+git_push() {
+  header "git push"
+  ( cd "$ROOT"
+    if ! git remote | grep -q .; then
+      warn "No remote configured. Run: git remote add origin <url>"
+      press_enter; return 0
+    fi
+    local branch; branch="$(git branch --show-current)"
+    info "Pushing $branch to $(git remote)..."
+    git push -u origin "$branch" || true
+  )
+  press_enter
+}
+
+run_install() {
+  header "install.sh"
+  printf "(d)ry-run / (a)pply / (c)ancel? [d/a/c]: "
+  read -r mode
+  case "$mode" in
+    d|D|"") bash "$ROOT/install.sh" --dry-run ;;
+    a|A)    bash "$ROOT/install.sh" ;;
+    *)      info "Cancelled." ;;
+  esac
+  press_enter
+}
+
+backup() {
+  header "Backup to ~/.claude/_archive/"
+  mkdir -p "$ARCHIVE"
+  local stamp; stamp="$(date +%Y%m%d-%H%M%S)"
+  local out="$ARCHIVE/manual-$stamp.tar.gz"
+  ( cd "$ROOT" && tar -czf "$out" --exclude='.git' --exclude='_archive' . )
+  ok "Saved: $out  ($(du -h "$out" | awk '{print $1}'))"
+  press_enter
+}
+
+# ─── main loop ─────────────────────────────────────────────────────
+main() {
+  while true; do
+    local choice
+    choice=$(printf "%s\n" \
+      "1. List skills" \
+      "2. Edit (skill / CLAUDE.md)" \
+      "3. Create new skill" \
+      "4. Git status" \
+      "5. Git commit" \
+      "6. Git push" \
+      "7. Run install.sh" \
+      "8. Backup" \
+      "0. Quit" \
+      | fzf --prompt="cct > " --height=40% --border --header "dotagents TUI ($ROOT)") || break
+
+    case "$choice" in
+      "1. List skills")      list_skills ;;
+      "2. Edit"*)            edit_file ;;
+      "3. Create new skill") create_skill ;;
+      "4. Git status")       git_status ;;
+      "5. Git commit")       git_commit ;;
+      "6. Git push")         git_push ;;
+      "7. Run install.sh")   run_install ;;
+      "8. Backup")           backup ;;
+      "0. Quit"|"")          break ;;
+    esac
+  done
+  ok "Bye."
+}
+
+main

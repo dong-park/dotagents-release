@@ -1,0 +1,56 @@
+git:
+  diffRenderers:
+  - name: delta
+    colorArg: always
+    command: delta --dark --paging=never --hyperlinks-file-link-format="lazygit-edit://{path}:{line}"
+  log:
+    # 커밋 목록 그래프는 패널을 최대화할 때만 그린다 (gui 아래 두면 무시됨)
+    showGraph: when-maximised
+gui:
+  showFileTree: true
+  nerdFontsVersion: '3'
+  sidePanelWidth: 0.3
+  expandFocusedSidePanel: true
+  # 커밋 목록: 좁은 패널에서 제목이 잘리지 않도록 해시·작성자·그래프를 숨긴다
+  commitHashLength: 0
+  commitAuthorShortLength: 0
+  commitAuthorLongLength: 10
+  showRandomTip: false
+  theme:
+    activeBorderColor:
+    - '#89b4fa'
+    - bold
+    inactiveBorderColor:
+    - '#a6adc8'
+    searchingActiveBorderColor:
+    - '#f9e2af'
+    optionsTextColor:
+    - '#89b4fa'
+    selectedLineBgColor:
+    - '#313244'
+    inactiveViewSelectedLineBgColor:
+    - '#6c7086'
+    cherryPickedCommitFgColor:
+    - '#89b4fa'
+    cherryPickedCommitBgColor:
+    - '#45475a'
+    markedBaseCommitFgColor:
+    - '#89b4fa'
+    markedBaseCommitBgColor:
+    - '#f9e2af'
+    unstagedChangesColor:
+    - '#f38ba8'
+    defaultFgColor:
+    - '#cdd6f4'
+  authorColors:
+    '*': '#b4befe'
+customCommands:
+- key: D
+  context: global
+  description: 현재 폴더의 베이스 브랜치 대비 diff (커밋된 것)
+  prompts:
+  - type: input
+    title: 베이스 브랜치
+    initialValue: master
+  command: git diff --relative $(git merge-base {{index .PromptResponses 0}} HEAD) -- . | delta --paging=always
+  output: terminal

@@ -1,0 +1,23 @@
+{
+  "packages": [
+    "npm:pi-web-access",
+    "npm:@eko24ive/pi-ask",
+    "npm:pi-zentui",
+    "npm:@notrico/pi-fold",
+    "npm:pi-hop",
+    "npm:pi-cc-monitor"
+  ],
+  "theme": "light-quiet/dark-quiet",
+  "hideThinkingBlock": true,
+  "compaction": {
+    "keepRecentTokens": 0
+  },
+  "warnings": {
+    "anthropicExtraUsage": false
+  },
+  "showHardwareCursor": true,
+  "quietStartup": "header",
+  "richAnswer": {
+    "actions": false
+  }
+}

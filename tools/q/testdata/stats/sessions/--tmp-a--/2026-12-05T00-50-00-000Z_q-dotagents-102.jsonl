@@ -1,0 +1,4 @@
+not json
+{"type":"message","message":{"role":"assistant","content":[],"usage":{"input":2000,"cacheRead":0,"cacheWrite":0,"totalTokens":2100,"cost":{"input":0.1,"output":0.2,"cacheRead":0,"cacheWrite":0.1,"total":1.4}}}}
+{"type":"message","message":{"role":"assistant","content":[],"usage":{"input":100,"cacheRead":2000,"cacheWrite":100,"totalTokens":2300,"cost":{"input":0.1,"output":0.2,"cacheRead":0.2,"cacheWrite":0.1,"total":1.6}}}}
+{"type":"message","message":{"role":"assistant","content":[],"usage":{"input":100,"cacheRead":2200,"cacheWrite":0,"totalTokens":2400,"cost":{"input":0.1,"output":0.2,"cacheRead":0.2,"cacheWrite":0.1,"total":1.6}}}}

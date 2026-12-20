@@ -1,0 +1,19 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "<지금, RFC 3339>"},
+  "title": "<기능> AS-IS/TO-BE",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 1840, "h": 880, "title": "장면 1 · <장면 이름>"},
+    "S2-<슬러그>.dc.html": {"x": 0, "y": 1000, "w": 1840, "h": 880, "title": "장면 2 · <장면 이름>"},
+    "S3-<슬러그>.dc.html": {"x": 0, "y": 2000, "w": 1840, "h": 880, "title": "장면 3 · <장면 이름>"}
+  },
+  "order": ["Main.dc.html", "S2-<슬러그>.dc.html", "S3-<슬러그>.dc.html"],
+  "notes": {
+    "title": {"x": 0, "y": -300, "text": "1차 · <MM/DD> · <요지>", "kind": "title1", "maxW": 1840},
+    "evidence": {"x": 1960, "y": 0, "w": 440, "size": "m", "fill": "gray", "text": "근거 수준\n\n왼쪽 AS-IS: <출처. 기본은 코드로 재구성한 시안>\n\n오른쪽 TO-BE: <상태. 기본은 미구현 제안>\n\n색: <토큰 파일 경로>\n\n확인 안 됨: <항목>"},
+    "decide": {"x": 0, "y": "<마지막 보드 y + 1000>", "w": 980, "size": "m", "fill": "orange", "text": "정할 것\n\n1. <질문>. 추천: <답>. <반대로 가면 생기는 위험>.\n\n2. <질문>. 추천: <답>."}
+  },
+  "designSystems": []
+}

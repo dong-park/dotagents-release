@@ -1,0 +1,25 @@
+{
+  "_doc": [
+    "역할마다 쓸 모델 순서. 첫 모델이 평소 모델이고, 한도에 걸리면 다음 모델로 이어 간다.",
+    "읽는 곳: pi 확장 model-fallback, pi-role(일꾼 리뷰·hc-delegate), q 러너(일꾼·검토·요약), bot board(일꾼 쓰레드).",
+    "모델은 provider/id:thinking. default 는 그 기기 pi 설정의 기본 모델이다.",
+    "otherCompany 역할은 작성 모델과 같은 회사 모델을 건너뛴다.",
+    "쓸 모델이 없으면 해제가 waitMinutes 안일 때만 기다린다. 해제 시각을 모르는 한도는 holdMinutes 동안 건너뛴다.",
+    "providerPackages: 확장으로 들어오는 provider 의 pi 패키지. pi-role 이 --no-extensions 로 부를 때 이 패키지는 다시 건다."
+  ],
+  "waitMinutes": 30,
+  "holdMinutes": 60,
+  "otherCompany": ["review", "review-fast"],
+  "providerPackages": { "devin": "@buyong/pi-devin" },
+  "roles": {
+    "q-worker": ["default", "anthropic/claude-opus-5-5:xhigh", "devin/claude-opus-5-5:xhigh", "openai-codex/gpt-6.2-sol:xhigh"],
+    "q-checker": ["default", "anthropic/claude-opus-5-5:xhigh", "devin/claude-opus-5-5:xhigh", "openai-codex/gpt-6.2-sol:xhigh"],
+    "q-summary": ["default", "anthropic/claude-opus-5-5:xhigh", "devin/claude-opus-5-5:xhigh", "openai-codex/gpt-6.2-sol:xhigh"],
+    "bot-worker": ["default", "anthropic/claude-opus-5-5:xhigh", "devin/claude-opus-5-5:xhigh", "openai-codex/gpt-6.2-sol:xhigh"],
+    "review": ["openai-codex/gpt-6.1-sol:high", "devin/gpt-6-1-sol:high", "devin/gemini-4-argon:high", "anthropic/claude-opus-5-5:high", "devin/grok-4-7:high"],
+    "review-fast": ["openai-codex/gpt-6-luna", "devin/gpt-6-luna", "devin/gemini-3-8-flash", "anthropic/claude-haiku-5-5"],
+    "recon": ["anthropic/claude-haiku-5-5:low", "devin/claude-haiku-5-5:low", "openai-codex/gpt-6-luna:low"],
+    "coding": ["anthropic/claude-opus-5-5:medium", "devin/claude-opus-5-5:medium", "openai-codex/gpt-6.2-sol:medium"],
+    "architecture": ["anthropic/claude-opus-5-5:high", "devin/claude-opus-5-5:high", "openai-codex/gpt-6.2-sol:high"]
+  }
+}

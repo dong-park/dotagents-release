@@ -1,0 +1,9 @@
+#!/bin/sh
+# pi-role.mjs 를 node 로 돌린다. ~/.pi/agent/bin/pi-role 링크로 불려도 원래 자리를 찾는다.
+self="$0"
+while [ -L "$self" ]; do
+  target="$(readlink "$self")"
+  case "$target" in /*) self="$target" ;; *) self="$(dirname "$self")/$target" ;; esac
+done
+here="$(cd "$(dirname "$self")" && pwd)"
+exec node "$here/../extensions/model-fallback/pi-role.mjs" "$@"

@@ -1,0 +1,644 @@
+{
+ "220": {
+  "queue": "dotagents",
+  "id": "220",
+  "state": "inbox",
+  "session": "q-dotagents-220",
+  "busy": null,
+  "last": null,
+  "queued": [],
+  "items": [
+   {
+    "at": 1796187780000,
+    "kind": "question",
+    "text": "### 진행\n이 제안을 진행할까? 진행하면 이 파일을 스펙으로 삼아 일한다.\n- A: 진행한다 · 할 일로 보낸다\n- B: 하지 않는다 · 끝으로 보낸다 (끝)",
+    "questions": [
+     {
+      "label": "진행",
+      "prompt": "이 제안을 진행할까? 진행하면 이 파일을 스펙으로 삼아 일한다.",
+      "options": [
+       {
+        "key": "A",
+        "label": "진행한다",
+        "desc": "할 일로 보낸다",
+        "rec": false,
+        "end": false
+       },
+       {
+        "key": "B",
+        "label": "하지 않는다",
+        "desc": "끝으로 보낸다",
+        "rec": false,
+        "end": true
+       }
+      ]
+     }
+    ],
+    "picks": {
+     "진행": "A"
+    }
+   },
+   {
+    "at": 1796187900000,
+    "kind": "bot",
+    "text": "판정: 주의 1\n- 근거를 다시 확인했다. q rm 은 카드 파일을 바로 지워 되살릴 길이 없다. 지난달 잘못 지운 카드 2장은 대화 기록까지 사라졌다\n- 주의: 「하루」를 언제부터 셀지 스펙에 없다. 지운 시각부터인지 자정부터인지에 따라 tick 이 지우는 때가 달라진다\n추천: 진행. 지운 시각부터 24시간으로 정하고 시작한다 · 근거 q.mjs rm(), 지난달 기록"
+   },
+   {
+    "at": 1796188800000,
+    "kind": "answer",
+    "text": "진행한다. 지운 시각부터 24시간으로 센다.",
+    "withNote": true
+   },
+   {
+    "at": 1796188844000,
+    "kind": "run",
+    "why": "talk"
+   },
+   {
+    "at": 1796188844001,
+    "kind": "tools",
+    "n": 52,
+    "last": "cat > /tmp/q220-done.md <<'EOF'",
+    "end": 1796190330000
+   },
+   {
+    "at": 1796190300000,
+    "kind": "result",
+    "text": "지운 카드를 .trash/ 로 옮기고 24시간 뒤 tick 이 지운다. 관제판 목록 맨 아래에 「휴지통 N」 줄이 보인다\n캡처: /Users/someuser/.queue/dotagents/captures/220-trash-row.png (관제판 140칸)\n못 한 것 없음\nPR: https://github.com/example-org/samples/pull/31\n완료 조건:\n- [x] q rm 이 카드를 .trash/ 로 옮긴다 · test_q 「q rm 은 휴지통으로 옮긴다」\n- [x] 24시간 지난 카드는 tick 이 지운다 · 가짜 시계로 23시간·25시간 두 경우\n- [x] 관제판에 「휴지통 N」 줄이 보인다 · 캡처 220-trash-row.png"
+   },
+   {
+    "at": 1796190660000,
+    "kind": "bot",
+    "text": "판정: 확인해도 됨\n- 완료 조건 3개 모두 근거 있음. 내가 다시 돌린 test_q 141/141(건너뜀 0)\n- 범위 밖 변경 없음. tui.mjs 의 바뀐 줄은 휴지통 줄 그리기뿐이다\n추천: 확인해도 된다. 230 이 같은 파일을 고치니 머지 순서는 230 다음이 안전하다"
+   },
+   {
+    "at": 1796194260000,
+    "kind": "answer",
+    "text": "#33(230 관제판 목록 접기)이 main 에 머지됐습니다. PR #31 이 같은 tools/q/tui.mjs 를 고치니 origin/main 을 합쳐 충돌을 풀고 시험을 다시 돌려 주세요. rebase 와 force push 는 하지 말아 주세요.",
+    "withNote": true
+   },
+   {
+    "at": 1796194308000,
+    "kind": "run",
+    "why": "talk"
+   },
+   {
+    "at": 1796194308001,
+    "kind": "tools",
+    "n": 40,
+    "last": "계획 갱신",
+    "end": 1796194870000
+   },
+   {
+    "at": 1796194800000,
+    "kind": "result",
+    "text": "#33 을 합쳐 충돌 두 곳을 풀었고, 목록을 접어도 휴지통 줄이 맨 아래에 남는다. PR 은 MERGEABLE·CLEAN 이다\n시험 전체 출력: /Users/someuser/.queue/dotagents/captures/220-test-after-merge.txt (test_q 146/146, 건너뜀 0)\n캡처: /Users/someuser/.queue/dotagents/captures/220-trash-row-folded.png (목록을 접은 관제판)\n못 한 것 없음\nPR: https://github.com/example-org/samples/pull/31\n눌러 볼 것: 1) 220-trash-row-folded.png 맨 아래 「휴지통 2」 줄 2) PR #31 Files 의 tui.mjs 충돌 자리 두 곳\n완료 조건:\n- [x] q rm 이 카드를 .trash/ 로 옮긴다 · test_q 「q rm 은 휴지통으로 옮긴다」\n- [x] 24시간 지난 카드는 tick 이 지운다 · 가짜 시계로 23시간·25시간 두 경우\n- [x] 관제판에 「휴지통 N」 줄이 보인다 · 캡처 220-trash-row.png·220-trash-row-folded.png\n- [x] main 과 합친 뒤에도 시험이 통과한다 · test_q 146/146, 전체 출력 220-test-after-merge.txt"
+   }
+  ],
+  "purpose": null
+ },
+ "240": {
+  "queue": "dotagents",
+  "id": "240",
+  "state": "done",
+  "session": "q-dotagents-240",
+  "busy": null,
+  "last": null,
+  "queued": [],
+  "items": [
+   {
+    "at": 1796188231000,
+    "kind": "run",
+    "why": "start"
+   },
+   {
+    "at": 1796188231001,
+    "kind": "tools",
+    "n": 96,
+    "last": "q done <<'EOF'",
+    "end": 1796190700000
+   },
+   {
+    "at": 1796190660000,
+    "kind": "result",
+    "text": "q rm 이 카드를 지우지 않고 .trash/ 로 옮긴다. 옮긴 카드는 q ls --trash 로 본다\n시험 출력: /Users/someuser/.queue/dotagents/captures/240-test-output.txt\n못 한 것 없음\nPR: https://github.com/example-org/samples/pull/32\n완료 조건:\n- [x] q rm 뒤 카드 파일이 .trash/<큐>/ 에 있다 · test_q 「q rm 은 휴지통으로 옮긴다」\n- [x] q ls --trash 가 지운 카드를 지운 시각 순서로 낸다 · test_q 2건\n- [x] 휴지통 카드는 러너가 띄우지 않는다 · 가짜 러너 시험"
+   },
+   {
+    "at": 1796191200000,
+    "kind": "bot",
+    "text": "판정: 주의 1\n- 완료 조건 3개 모두 근거 있음 · 직접 돌려 봄: test_q 139/139\n- 주의: .trash/ 가 큐 폴더 안에 있어 q stats 가 휴지통 카드도 센다. 스펙 밖이라 따로 카드로 남기는 편이 낫다\n추천: 확인해도 된다"
+   },
+   {
+    "at": 1796194260000,
+    "kind": "answer",
+    "text": "#33(230 관제판 목록 접기)이 main 에 머지됐습니다. origin/main 을 합쳐 주세요. 충돌이 없으면 시험만 다시 돌리면 됩니다.",
+    "withNote": true
+   },
+   {
+    "at": 1796194308000,
+    "kind": "run",
+    "why": "talk"
+   },
+   {
+    "at": 1796194308001,
+    "kind": "tools",
+    "n": 11,
+    "last": "q done <<'EOF'",
+    "end": 1796194590000
+   },
+   {
+    "at": 1796194560000,
+    "kind": "result",
+    "text": "origin/main(#33)을 q/trash 에 합쳤다 · 새 head 5e81c2a · PR #32 MERGEABLE · CLEAN (draft) · rebase·force push 없음\n시험 전체 출력: /Users/someuser/.queue/dotagents/captures/240-test-after-merge.txt (test_q 143/143)\n못 한 것 없음"
+   },
+   {
+    "at": 1796194740000,
+    "kind": "event",
+    "text": "PR 올림: https://github.com/example-org/samples/pull/32"
+   },
+   {
+    "at": 1796194800000,
+    "kind": "event",
+    "text": "머지함 (squash): https://github.com/example-org/samples/pull/32"
+   },
+   {
+    "at": 1796194803495,
+    "kind": "done"
+   }
+  ],
+  "purpose": "카드를 잘못 지우면 대화 기록까지 사라져 되살릴 수 없다. 지운 카드를 하루 동안 휴지통에 두어 되살릴 수 있게 한다."
+ },
+ "250": {
+  "queue": "dotagents",
+  "id": "250",
+  "state": "inbox",
+  "session": "q-dotagents-250",
+  "busy": null,
+  "last": null,
+  "queued": [],
+  "items": [
+   {
+    "at": 1796190300000,
+    "kind": "question",
+    "text": "### 진행\n이 제안을 진행할까? 진행하면 이 파일을 스펙으로 삼아 일한다.\n- A: 진행한다 · 할 일로 보낸다\n- B: 하지 않는다 · 끝으로 보낸다 (끝)",
+    "questions": [
+     {
+      "label": "진행",
+      "prompt": "이 제안을 진행할까? 진행하면 이 파일을 스펙으로 삼아 일한다.",
+      "options": [
+       {
+        "key": "A",
+        "label": "진행한다",
+        "desc": "할 일로 보낸다",
+        "rec": false,
+        "end": false
+       },
+       {
+        "key": "B",
+        "label": "하지 않는다",
+        "desc": "끝으로 보낸다",
+        "rec": false,
+        "end": true
+       }
+      ]
+     }
+    ],
+    "picks": {
+     "진행": "A"
+    }
+   },
+   {
+    "at": 1796190480000,
+    "kind": "bot",
+    "text": "판정: 주의 1 · 진행할 만하다\n- 근거 맞음: q ls --trash 는 지운 시각을 모른다. 파일 시각만 있어 같은 분에 지운 카드의 순서가 섞인다\n- 주의: 220 의 .trash/ 폴더 꼴에 기댄다. 220 이 머지되기 전에는 손대지 않는 편이 낫다\n추천: 진행하되 선행 220 을 카드에 넣는다"
+   },
+   {
+    "at": 1796194320000,
+    "kind": "answer",
+    "text": "",
+    "withNote": true
+   },
+   {
+    "at": 1796194335000,
+    "kind": "run",
+    "why": "talk"
+   },
+   {
+    "at": 1796194335001,
+    "kind": "tools",
+    "n": 9,
+    "last": "cat > /tmp/q250-ask.md <<'EOF'",
+    "end": 1796194420000
+   },
+   {
+    "at": 1796194417000,
+    "kind": "say",
+    "text": "아직 손대지 않았습니다. 휴지통 목록은 220 의 .trash/ 폴더 꼴에 기대는데 220 은 아직 머지되지 않았습니다.\n선행: 220 을 카드에 넣었습니다. 220 이 끝으로 가면 지운 시각을 파일 머리에 적는 일부터 시작합니다."
+   },
+   {
+    "at": 1796194511000,
+    "kind": "bot",
+    "text": "판정: 주의 1 · 확인할 결과가 없다\n- 맨 위는 15:52 주인 답이고 「## 결과」는 없다. 일꾼은 브랜치를 만들지 않았다\n- 선행 220 은 아직 「나에게」에 있다. 지금 할 일은 없다",
+    "current": true
+   }
+  ],
+  "purpose": null
+ },
+ "260": {
+  "queue": "dotagents",
+  "id": "260",
+  "state": "inbox",
+  "session": "q-dotagents-260",
+  "busy": null,
+  "last": null,
+  "queued": [],
+  "items": [
+   {
+    "at": 1796190660000,
+    "kind": "question",
+    "text": "### 진행\n이 제안을 진행할까? 진행하면 이 파일을 스펙으로 삼아 일한다.\n- A: 진행한다 · 할 일로 보낸다\n- B: 하지 않는다 · 끝으로 보낸다 (끝)",
+    "questions": [
+     {
+      "label": "진행",
+      "prompt": "이 제안을 진행할까? 진행하면 이 파일을 스펙으로 삼아 일한다.",
+      "options": [
+       {
+        "key": "A",
+        "label": "진행한다",
+        "desc": "할 일로 보낸다",
+        "rec": false,
+        "end": false
+       },
+       {
+        "key": "B",
+        "label": "하지 않는다",
+        "desc": "끝으로 보낸다",
+        "rec": false,
+        "end": true
+       }
+      ]
+     }
+    ],
+    "picks": {
+     "진행": "A"
+    }
+   },
+   {
+    "at": 1796190720000,
+    "kind": "bot",
+    "text": "판정: 주의 1 · 진행할 만하다\n- 근거 맞음: q trash --empty 는 묻지 않고 바로 지운다. 지운 카드가 많으면 되돌릴 수 없다\n- 주의: 240(PR #32)의 휴지통 옮기기에 기댄다. #32 는 아직 draft 다\n추천: 진행. 시작은 #32 머지 뒤다"
+   },
+   {
+    "at": 1796194320000,
+    "kind": "answer",
+    "text": "",
+    "withNote": true
+   },
+   {
+    "at": 1796194344000,
+    "kind": "run",
+    "why": "talk"
+   },
+   {
+    "at": 1796194344001,
+    "kind": "tools",
+    "n": 6,
+    "last": "q ask dotagents/260 <<'EOF'",
+    "end": 1796194390000
+   },
+   {
+    "at": 1796194388000,
+    "kind": "say",
+    "text": "아직 시작하지 않았습니다. 확인 창은 240 의 휴지통 옮기기에 기대는데 PR #32 가 아직 draft 입니다.\n그래서 언제 시작할지(#32 머지 뒤 / 지금 #32 위에 쌓기) 하나만 묻습니다."
+   },
+   {
+    "at": 1796194397000,
+    "kind": "question",
+    "text": "「진행」은 받았지만 기댈 PR #32 가 아직 머지되지 않았다.\n\n### 시작\nPR #32 가 아직 머지되지 않았다. 언제 시작할까?\n- A: #32 머지 뒤 · 머지되지 않은 PR 위에 쌓지 않는다 (추천)\n- B: 지금 #32 위에 쌓기 · 빨리 시작하지만 #32 가 바뀌면 다시 맞춘다",
+    "questions": [
+     {
+      "label": "시작",
+      "prompt": "PR #32 가 아직 머지되지 않았다. 언제 시작할까?",
+      "options": [
+       {
+        "key": "A",
+        "label": "#32 머지 뒤",
+        "desc": "머지되지 않은 PR 위에 쌓지 않는다",
+        "rec": true,
+        "end": false
+       },
+       {
+        "key": "B",
+        "label": "지금 #32 위에 쌓기",
+        "desc": "빨리 시작하지만 #32 가 바뀌면 다시 맞춘다",
+        "rec": false,
+        "end": false
+       }
+      ]
+     }
+    ],
+    "picks": {}
+   },
+   {
+    "at": 1796194410000,
+    "kind": "answer",
+    "text": "A 진행한다. 선행: 240 을 카드에 넣었다.",
+    "withNote": false
+   },
+   {
+    "at": 1796194500000,
+    "kind": "answer",
+    "text": "선행 240(PR #32)이 아직 머지되지 않았습니다. 지금은 브랜치를 만들지 말고 이번 차례를 끝내 주세요. #32 가 머지되면 「시작」이라고 다시 말합니다.",
+    "withNote": true
+   },
+   {
+    "at": 1796194504000,
+    "kind": "run",
+    "why": "talk"
+   },
+   {
+    "at": 1796194504001,
+    "kind": "tools",
+    "n": 1,
+    "last": "read 260-휴지통-비우기도-확인-창을-거친다.md",
+    "end": 1796194510000
+   },
+   {
+    "at": 1796194509000,
+    "kind": "say",
+    "text": "알겠습니다. 이번 차례는 이대로 끝내고 브랜치도 만들지 않았습니다.\n#32가 머지되어 「시작」이라고 말씀하시면, 그때 최신 main에서 확인 창 문구와 완료 조건 ①②로 바로 시작하겠습니다."
+   },
+   {
+    "at": 1796194580000,
+    "kind": "bot",
+    "text": "판정: 결과가 아니다. 15:55 답 뒤로 바뀐 것이 없고, 지금 할 일은 없다\n- 카드 맨 위는 15:55 주인 답이다. 일꾼은 「브랜치를 만들지 않고 차례를 끝낸다」고 했고 실제로 260 브랜치가 없다",
+    "current": true
+   }
+  ],
+  "purpose": null
+ },
+ "270": {
+  "queue": "dotagents",
+  "id": "270",
+  "state": "inbox",
+  "session": "q-dotagents-270",
+  "busy": null,
+  "last": null,
+  "queued": [],
+  "items": [
+   {
+    "at": 1796194440000,
+    "kind": "question",
+    "text": "### 진행\n이 제안을 진행할까? 진행하면 이 파일을 스펙으로 삼아 일한다.\n- A: 진행한다 · 할 일로 보낸다\n- B: 하지 않는다 · 끝으로 보낸다 (끝)",
+    "questions": [
+     {
+      "label": "진행",
+      "prompt": "이 제안을 진행할까? 진행하면 이 파일을 스펙으로 삼아 일한다.",
+      "options": [
+       {
+        "key": "A",
+        "label": "진행한다",
+        "desc": "할 일로 보낸다",
+        "rec": false,
+        "end": false
+       },
+       {
+        "key": "B",
+        "label": "하지 않는다",
+        "desc": "끝으로 보낸다",
+        "rec": false,
+        "end": true
+       }
+      ]
+     }
+    ],
+    "picks": {
+     "진행": "A"
+    }
+   },
+   {
+    "at": 1796194620000,
+    "kind": "bot",
+    "text": "판정: 주의 1 · 280 과 겹친다\n- 근거 맞음: 되살린 카드는 지금 「할 일」 맨 끝에 붙는다. 원래 큐 자리를 모른다\n- 주의: 280 도 같은 restore() 를 고친다. 둘 다 하면 PR 이 겹친다\n추천: 하나만 한다. 280 에 합치고 이 카드는 끝으로"
+   },
+   {
+    "at": 1796194740000,
+    "kind": "answer",
+    "text": "",
+    "withNote": true
+   },
+   {
+    "at": 1796194753000,
+    "kind": "run",
+    "why": "talk"
+   },
+   {
+    "at": 1796194753001,
+    "kind": "tools",
+    "n": 5,
+    "last": "q ask dotagents/270 <<'EOF'",
+    "end": 1796194780000
+   },
+   {
+    "at": 1796194753000,
+    "kind": "question",
+    "text": "「진행」은 받았지만 280 이 같은 restore() 를 고친다.\n\n### 합치기\n이 카드를 280 에 합칠까?\n- A: 280 에 합친다 · 이 카드는 끝으로 보낸다 (추천) (끝)\n- B: 따로 한다 · 280 머지 뒤에 시작한다",
+    "questions": [
+     {
+      "label": "합치기",
+      "prompt": "이 카드를 280 에 합칠까?",
+      "options": [
+       {
+        "key": "A",
+        "label": "280 에 합친다",
+        "desc": "이 카드는 끝으로 보낸다",
+        "rec": true,
+        "end": true
+       },
+       {
+        "key": "B",
+        "label": "따로 한다",
+        "desc": "280 머지 뒤에 시작한다",
+        "rec": false,
+        "end": false
+       }
+      ]
+     }
+    ],
+    "picks": {}
+   },
+   {
+    "at": 1796194800000,
+    "kind": "bot",
+    "text": "판정: 확인해도 됨 · 280 에 합치고 이 카드는 끝으로\n- 280 의 완료 조건 A 가 「원래 큐 자리로 돌아간다」를 담는다\n- 따로 하면 restore() 를 두 번 고친다"
+   },
+   {
+    "at": 1796194860000,
+    "kind": "answer",
+    "text": "합치기: A",
+    "withNote": true
+   },
+   {
+    "at": 1796194870000,
+    "kind": "run",
+    "why": "talk"
+   },
+   {
+    "at": 1796194870001,
+    "kind": "tools",
+    "n": 3,
+    "last": "q done dotagents/270 <<'EOF'",
+    "end": 1796194900000
+   },
+   {
+    "at": 1796194870000,
+    "kind": "result",
+    "text": "280 이 같은 일을 맡아 이 카드는 닫는다. 브랜치·PR 은 만들지 않았다\n볼 것: dotagents/280 결과 하나만 보면 된다. 원래 큐 자리로 돌아가는 일도 280 완료 조건 A 에 들어 있다\n못 한 것 없음. 이 카드를 확인하면 끝으로 간다"
+   },
+   {
+    "at": 1796194945000,
+    "kind": "bot",
+    "text": "판정: 확인해도 됨\n- 주인 답 「합치기: A」(16:01) 그대로다. 270 브랜치·PR 이 없다",
+    "current": true
+   }
+  ],
+  "purpose": null
+ },
+ "280": {
+  "queue": "dotagents",
+  "id": "280",
+  "state": "inbox",
+  "session": "q-dotagents-280",
+  "busy": null,
+  "last": null,
+  "queued": [],
+  "items": [
+   {
+    "at": 1796194560000,
+    "kind": "question",
+    "text": "### 진행\n이 제안을 진행할까? 진행하면 이 파일을 스펙으로 삼아 일한다.\n- A: 진행한다 · 할 일로 보낸다\n- B: 하지 않는다 · 끝으로 보낸다 (끝)",
+    "questions": [
+     {
+      "label": "진행",
+      "prompt": "이 제안을 진행할까? 진행하면 이 파일을 스펙으로 삼아 일한다.",
+      "options": [
+       {
+        "key": "A",
+        "label": "진행한다",
+        "desc": "할 일로 보낸다",
+        "rec": false,
+        "end": false
+       },
+       {
+        "key": "B",
+        "label": "하지 않는다",
+        "desc": "끝으로 보낸다",
+        "rec": false,
+        "end": true
+       }
+      ]
+     }
+    ],
+    "picks": {
+     "진행": "A"
+    }
+   },
+   {
+    "at": 1796194679000,
+    "kind": "bot",
+    "text": "판정: 주의 1 · 진행할 만하다\n- 근거 맞음: restore() 는 카드 파일만 되살리고 .run/ 의 대화 기록은 두고 온다. 그래서 되살린 카드를 열면 대화가 비어 있다\n- 주의: 270 과 같은 함수를 고친다\n추천: 진행. 270 을 합쳐 한 번에 한다"
+   },
+   {
+    "at": 1796194680000,
+    "kind": "answer",
+    "text": "",
+    "withNote": true
+   },
+   {
+    "at": 1796194739000,
+    "kind": "run",
+    "why": "talk"
+   },
+   {
+    "at": 1796194739001,
+    "kind": "tools",
+    "n": 7,
+    "last": "Q_QUEUE=dotagents Q_ITEM=280 q ask dotagents/280 <<'EOF'",
+    "end": 1796194805000
+   },
+   {
+    "at": 1796194800000,
+    "kind": "question",
+    "text": "「진행」은 받았지만 이 카드에 `## 완료 조건`이 없다. 270 도 같은 restore() 를 다루니 합칠지에 따라 범위가 달라진다.\n\n### 완료 조건\n어디까지 하면 끝일까?\n- A: 대화 기록과 큐 자리 둘 다 되살린다 · 270 을 합친 범위다 (추천)\n- B: 대화 기록만 되살린다 · 큐 자리는 270 이 따로 한다\n\n### 기록 범위\n되살릴 대화 기록은 어디까지일까?\n- A: 지우기 직전까지 전부 · 파일이 크면 느리다\n- B: 마지막 결과 블록 뒤부터 · 앞 기록은 카드 본문에 이미 있다 (추천)",
+    "questions": [
+     {
+      "label": "완료 조건",
+      "prompt": "어디까지 하면 끝일까?",
+      "options": [
+       {
+        "key": "A",
+        "label": "대화 기록과 큐 자리 둘 다 되살린다",
+        "desc": "270 을 합친 범위다",
+        "rec": true,
+        "end": false
+       },
+       {
+        "key": "B",
+        "label": "대화 기록만 되살린다",
+        "desc": "큐 자리는 270 이 따로 한다",
+        "rec": false,
+        "end": false
+       }
+      ]
+     },
+     {
+      "label": "기록 범위",
+      "prompt": "되살릴 대화 기록은 어디까지일까?",
+      "options": [
+       {
+        "key": "A",
+        "label": "지우기 직전까지 전부",
+        "desc": "파일이 크면 느리다",
+        "rec": false,
+        "end": false
+       },
+       {
+        "key": "B",
+        "label": "마지막 결과 블록 뒤부터",
+        "desc": "앞 기록은 카드 본문에 이미 있다",
+        "rec": true,
+        "end": false
+       }
+      ]
+     }
+    ],
+    "picks": {}
+   },
+   {
+    "at": 1796194860000,
+    "kind": "answer",
+    "text": "완료 조건: A, 기록 범위: B",
+    "withNote": false
+   },
+   {
+    "at": 1796194870000,
+    "kind": "run",
+    "why": "talk"
+   },
+   {
+    "at": 1796194870001,
+    "kind": "tools",
+    "n": 21,
+    "last": "SPEC=\"/Users/someuser/.queue/dotagents/inbox/280-되살린-카드의-대화-기록도-…",
+    "end": 1796195600000
+   },
+   {
+    "at": 1796194888000,
+    "kind": "bot",
+    "text": "판정: 주의 1 · 16:01 에 이미 답했다. 일꾼이 도는 중이니 한 줄을 보탠다\n- 근거 맞음: .run/<번호>.json 에 대화 위치가 있어 마지막 결과 블록 뒤부터 되살릴 수 있다\n- 주의: 되살린 카드가 같은 번호의 새 카드와 부딪히면 q add 처럼 번호를 새로 받는다",
+    "current": true
+   }
+  ],
+  "purpose": null
+ }
+}

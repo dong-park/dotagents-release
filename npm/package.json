@@ -1,0 +1,41 @@
+{
+  "name": "@dongpark/dotagents",
+  "version": "0.1.0",
+  "description": "One command to install my agent environment: skills, rules, pi extensions and tools",
+  "type": "module",
+  "bin": {
+    "dotagents": "bin/dotagents.mjs"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "release.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dong-park/dotagents-release.git",
+    "directory": "npm"
+  },
+  "homepage": "https://github.com/dong-park/dotagents-release",
+  "license": "MIT",
+  "keywords": [
+    "agents",
+    "claude-code",
+    "pi",
+    "codex",
+    "skills",
+    "dotfiles"
+  ],
+  "bugs": {
+    "url": "https://github.com/dong-park/dotagents-release/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

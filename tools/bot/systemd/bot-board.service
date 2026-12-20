@@ -1,0 +1,10 @@
+# bot board tick 을 한 번 돌린다. bot-board.timer 가 5분마다 부른다.
+# bot 은 ~/.local/bin/bot 에 깔린 것을 쓴다. 그 스크립트가 nvm 의 node 를 찾는다. gh 는 아래 PATH 에서 찾는다. 터미널은 리포의 tools/term 으로 다룬다.
+[Unit]
+Description=bot board tick: 담당이 봇인 카드에 일꾼 쓰레드를 띄운다
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/bin/bot board tick
+TimeoutStartSec=120

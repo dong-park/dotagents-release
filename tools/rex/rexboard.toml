@@ -1,0 +1,3 @@
+[extensions]
+enabled = ["pi-title"]
+dirs = ["~/dotagents/tools/rex/extensions"]

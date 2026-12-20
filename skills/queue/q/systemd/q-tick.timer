@@ -1,0 +1,9 @@
+[Unit]
+Description=q tick 을 1분마다 돌린다
+
+[Timer]
+OnCalendar=*:*:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

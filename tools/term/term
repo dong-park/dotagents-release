@@ -1,0 +1,19 @@
+#!/bin/sh
+# term.mjs 를 node 로 돌린다. 앱과 로그인 셸은 nvm·fnm 의 node 를 PATH 에 두지 않는 때가 있어 직접 찾는다.
+self="$0"
+while [ -L "$self" ]; do
+  target="$(readlink "$self")"
+  case "$target" in /*) self="$target" ;; *) self="$(dirname "$self")/$target" ;; esac
+done
+here="$(cd "$(dirname "$self")" && pwd)"
+node="$(command -v node 2>/dev/null)"
+if [ -z "$node" ]; then
+  for candidate in $(ls -d "$HOME"/.nvm/versions/node/*/bin/node "$HOME"/.local/share/fnm/node-versions/*/installation/bin/node "$HOME"/Library/Application\ Support/fnm/node-versions/*/installation/bin/node 2>/dev/null | sort -V -r) /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node; do
+    [ -x "$candidate" ] && node="$candidate" && break
+  done
+fi
+if [ -z "$node" ]; then
+  echo "term: node 를 찾지 못했다. node 를 PATH 에 두거나 nvm 으로 깐다." >&2
+  exit 127
+fi
+exec "$node" "$here/term.mjs" "$@"

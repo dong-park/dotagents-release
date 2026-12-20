@@ -1,0 +1,133 @@
+{
+ "queue": "myrepo",
+ "id": "470",
+ "state": "inbox",
+ "busy": "talk",
+ "last": null,
+ "queued": [
+  {
+   "at": 1802669130000,
+   "text": "320px 폭에서 환산 글자가 배지 아래로 겹칩니다. 환산을 다음 줄로 내리는 기준을 340px 아래로 바꿔 320px에서도 겹치지 않게 해 주세요. ingredient-row.css 주석의 '환산은 언제나 한 줄'도 지금 동작에 맞게 고쳐 주세요. 320px 캡처를 찍어 결과에 붙여 주세요."
+  },
+  {
+   "at": 1802669240000,
+   "text": "주인 답 「추천대로 해」: 단위가 없는 재료에 '약간'을 흐리게 적는 것(PR 「스스로 정한 것」 2번)을 승인한다. 그대로 둔다."
+  }
+ ],
+ "items": [
+  {
+   "at": 1802664131204,
+   "kind": "run",
+   "why": "start"
+  },
+  {
+   "at": 1802664131205,
+   "kind": "tools",
+   "n": 57,
+   "last": "cat > /tmp/r470/ask.md <<'EOF'",
+   "end": 1802665247913
+  },
+  {
+   "at": 1802665260000,
+   "kind": "question",
+   "questions": [
+    {
+     "label": "단위 표기",
+     "prompt": "재료 줄에 단위를 어떻게 적을까요? 시안은 컵·큰술 같은 집 단위만 적었습니다. 저울을 쓰는 사람은 g·ml 를 찾습니다. 비교 그림: /Users/someuser/.queue/myrepo/captures/470-unit-choices.png",
+     "options": [
+      {
+       "key": "A",
+       "label": "집 단위만 적는다",
+       "desc": "시안 그대로다. 저울을 쓰는 사람은 직접 환산한다",
+       "rec": false,
+       "end": false
+      },
+      {
+       "key": "B",
+       "label": "집 단위 옆에 g·ml 를 흐리게 적는다",
+       "desc": "두 쪽 다 읽힌다. 좁은 폭에서는 환산을 다음 줄로 내린다",
+       "rec": true,
+       "end": false
+      },
+      {
+       "key": "C",
+       "label": "g·ml 만 적는다",
+       "desc": "숫자가 정확하다. 집에서 계량컵만 쓰는 사람은 불편하다",
+       "rec": false,
+       "end": false
+      }
+     ]
+    }
+   ],
+   "picks": {},
+   "images": [
+    {
+     "path": "/Users/someuser/.queue/myrepo/captures/470-unit-choices.png",
+     "name": "5b0e2c7d41a9f803.png",
+     "w": 1280,
+     "h": 640
+    }
+   ],
+   "text": "### 단위 표기\n재료 줄에 단위를 어떻게 적을까요? 시안은 컵·큰술 같은 집 단위만 적었습니다. 저울을 쓰는 사람은 g·ml 를 찾습니다. 비교 그림: /Users/someuser/.queue/myrepo/captures/470-unit-choices.png\n- A: 집 단위만 적는다 · 시안 그대로다. 저울을 쓰는 사람은 직접 환산한다\n- B: 집 단위 옆에 g·ml 를 흐리게 적는다 · 두 쪽 다 읽힌다. 좁은 폭에서는 환산을 다음 줄로 내린다 (추천)\n- C: g·ml 만 적는다 · 숫자가 정확하다. 집에서 계량컵만 쓰는 사람은 불편하다"
+  },
+  {
+   "at": 1802665800000,
+   "kind": "answer",
+   "withNote": false,
+   "text": "B"
+  },
+  {
+   "at": 1802665812440,
+   "kind": "run",
+   "why": "talk"
+  },
+  {
+   "at": 1802665812441,
+   "kind": "tools",
+   "n": 131,
+   "last": "cat > /tmp/r470/done.md <<'EOF'",
+   "end": 1802668852077
+  },
+  {
+   "at": 1802668860000,
+   "kind": "result",
+   "images": [
+    {
+     "path": "/Users/someuser/.queue/myrepo/captures/470-list.png",
+     "name": "a3c81f0e92d4b675.png",
+     "w": 1170,
+     "h": 1688
+    }
+   ],
+   "text": "재료 줄마다 컵·큰술·작은술 배지가 붙고, 옆에 g·ml 환산이 흐리게 보인다 (draft PR #61)\n캡처: /Users/someuser/.queue/myrepo/captures/470-list.png · 470-detail.png · 470-dark.png (같은 폴더에 470-narrow·470-empty·470-toggle)\n못 한 것: 360px 폭에서는 배지와 환산이 한 줄에 들어가지 않아 환산을 다음 줄로 내린다. 스펙에는 한 줄로 적혀 있지만 그대로 두면 재료 이름이 잘렸다. 시험 서버 화면은 머지 뒤 확인\nPR: https://github.com/example-org/recipe-note/pull/61\n브랜치: feat/unit-badge\n워크트리: /Users/someuser/worktrees/recipe-note/feat-unit-badge\n눌러 볼 것: 1) 470-list.png에서 컵·큰술·작은술 배지 세 가지 확인 2) 470-narrow.png에서 환산이 다음 줄로 내려가도 읽히는지 판단 3) PR 「스스로 정한 것」 1~2번(좁은 폭 처리, 단위 없는 재료)\n완료 조건:\n- [x] 컵·큰술·작은술 재료 줄에 그 단위 배지가 붙는다 · unit 시험 3종 각각 data-unit·aria-label·20px, 캡처 470-list.png\n- [x] 단위가 없는 재료는 배지 없이 이름만 보인다 · unit 시험(빈 값·'약간'·'한 줌'), 캡처 470-empty.png\n- [x] g·ml 환산이 배지 옆에 흐리게 보인다 · unit 시험 12건(소수점 한 자리 반올림), 캡처 470-detail.png\n- [x] 어두운 화면에서도 배지 글자가 읽힌다 · 대비 4.8:1 측정, 캡처 470-dark.png\n- [x] 360px 폭에서 배지와 재료 이름이 겹치지 않는다 · 캡처 470-narrow.png, 배지 끝 212px < 이름 시작 218px\n- [x] app npm test·lint·build 통과 · 812/812, lint exit 0, build 통과"
+  },
+  {
+   "at": 1802669040000,
+   "kind": "bot",
+   "text": "판정: 주의 2\n- 완료 조건 6개 모두 근거가 있다. 내가 다시 돌린 unit 812/812·lint·tsc·vite build 모두 통과했다. 캡처 다섯 장도 조건과 맞다\n- 주의: 360px 폭 캡처는 있지만 320px 폭은 없다. docs/devices.md 의 지원 폭 표에서 가장 좁은 폭은 320px이고, 그 폭에서는 환산 글자가 배지 아래로 겹칠 수 있다\n- 주의: ingredient-row.css 의 새 주석은 '환산은 언제나 한 줄'로 남아 있다. 좁은 폭에서 다음 줄로 내린다는 지금 동작과 다르다\n추천: 320px 캡처를 더하고 주석을 고치도록 다시 맡긴다. 320px을 지원하지 않기로 했다면 지금 머지해도 된다 · 근거 docs/devices.md 「지원 폭」 표"
+  },
+  {
+   "at": 1802669100000,
+   "kind": "answer",
+   "withNote": true,
+   "text": "head 4f1c2e9에서 app의 npm test, npm run lint, npm run build를 다시 돌려 주세요. 전체 출력을 /Users/someuser/.queue/myrepo/captures/470-check-4f1c2e9.txt로 남기고 결과에 붙여 주세요."
+  },
+  {
+   "at": 1802669114380,
+   "kind": "run",
+   "why": "talk"
+  },
+  {
+   "at": 1802669114381,
+   "kind": "tools",
+   "n": 9,
+   "last": "계획 갱신",
+   "end": 1802669228552
+  },
+  {
+   "at": 1802669220000,
+   "kind": "result",
+   "text": "head 4f1c2e9에서 app의 npm test·lint·build를 다시 돌려 세 개 모두 exit 0 (test 96 파일 812/812)\n전체 출력: /Users/someuser/.queue/myrepo/captures/470-check-4f1c2e9.txt (작업 트리 변경 0개, 2027-02-15 14:26 KST)\n못 한 것: head를 고정하려고 코드는 고치지 않았다. ingredient-row.css 주석의 '환산은 언제나 한 줄'은 지금 동작과 다르고, 320px 폭은 캡처가 없어 환산 글자가 배지 아래로 겹치는지 모른다(봇 의견 주의 2건). 시험 서버 화면은 머지 뒤 확인\nPR: https://github.com/example-org/recipe-note/pull/61\n브랜치: feat/unit-badge\n워크트리: /Users/someuser/worktrees/recipe-note/feat-unit-badge\n눌러 볼 것: 1) 470-check-4f1c2e9.txt 첫 줄의 head가 4f1c2e9b71d0…인지 2) 각 명령 뒤 '===== exit 0' 세 줄 3) lint 경고 12개가 모두 이 PR이 건드리지 않은 파일인지\n완료 조건:\n- [x] 컵·큰술·작은술 재료 줄에 그 단위 배지가 붙는다 · unit 시험 3종 각각, 캡처 470-list.png\n- [x] 단위가 없는 재료는 배지 없이 이름만 보인다 · unit 시험, 캡처 470-empty.png\n- [x] g·ml 환산이 배지 옆에 흐리게 보인다 · unit 시험 12건, 캡처 470-detail.png\n- [x] 어두운 화면에서도 배지 글자가 읽힌다 · 대비 4.8:1, 캡처 470-dark.png\n- [x] 360px 폭에서 배지와 재료 이름이 겹치지 않는다 · 배지 끝 212px < 이름 시작 218px, 캡처 470-narrow.png\n- [x] 배지를 누르면 다음 단위로 바뀌고 다시 누르면 돌아온다 · unit 시험 6건, 캡처 470-toggle.png\n- [x] 단위 이름 표가 시험 DB units 표와 같다 · 읽기 전용 조회, 9종 바이트 일치. 표에만 있는 '되' 1줄(쓰는 레시피 0개)\n- [x] app npm test·lint·build 통과 · head 4f1c2e9 재실행, 세 개 exit 0, 전체 출력 470-check-4f1c2e9.txt\n- [x] (주인 답 B) 집 단위 옆에 g·ml 를 흐리게 둔다고 docs/units.md 에 2027-02-15 변경으로 적었다 · units.md·verification.md"
+  }
+ ]
+}

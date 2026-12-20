@@ -1,0 +1,1 @@
+{ "name": "session-history", "version": "0.1.0", "license": "MIT", "description": "채팅 옆 패널에 이 세션의 흐름을 턴마다 한 줄로 보여 준다", "types": "./types/index.d.ts" }

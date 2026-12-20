@@ -1,0 +1,10 @@
+# 5분마다. Persistent 는 OnCalendar 에만 듣는다. 꺼져 있는 동안 놓친 차례를 켜지자마자 한 번 돌린다.
+[Unit]
+Description=bot board tick 을 5분마다 돌린다
+
+[Timer]
+OnCalendar=*:0/5
+Persistent=true
+
+[Install]
+WantedBy=timers.target

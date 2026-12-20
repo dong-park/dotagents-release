@@ -1,0 +1,67 @@
+{
+ "210@1": {
+  "queue": "garden-log",
+  "id": "210",
+  "state": "todo",
+  "session": "q-garden-log-210",
+  "busy": null,
+  "last": {
+   "at": 1804637980000,
+   "text": "npx vitest run calendar --reporter=dot"
+  },
+  "queued": [],
+  "items": [
+   {
+    "at": 1804636951000,
+    "kind": "run",
+    "why": "start"
+   },
+   {
+    "at": 1804636952000,
+    "kind": "tools",
+    "n": 23,
+    "last": "npx vitest run calendar --reporter=dot",
+    "end": 1804637980000
+   }
+  ]
+ },
+ "240@2": {
+  "queue": "garden-log",
+  "id": "240",
+  "state": "inbox",
+  "session": null,
+  "busy": null,
+  "last": null,
+  "queued": [],
+  "items": [
+   {
+    "at": 1804638300000,
+    "kind": "question",
+    "text": "### 진행\n이 제안을 진행할까? 진행하면 이 파일을 스펙으로 삼아 일한다.\n- A: 진행한다 · 할 일로 보낸다\n- B: 하지 않는다 · 끝으로 보낸다 (끝)",
+    "questions": [
+     {
+      "label": "진행",
+      "prompt": "이 제안을 진행할까? 진행하면 이 파일을 스펙으로 삼아 일한다.",
+      "options": [
+       {
+        "key": "A",
+        "label": "진행한다",
+        "desc": "할 일로 보낸다",
+        "rec": false,
+        "end": false
+       },
+       {
+        "key": "B",
+        "label": "하지 않는다",
+        "desc": "끝으로 보낸다",
+        "rec": false,
+        "end": true
+       }
+      ]
+     }
+    ],
+    "picks": null
+   }
+  ]
+ }
+}

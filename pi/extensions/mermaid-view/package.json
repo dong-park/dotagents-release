@@ -1,0 +1,13 @@
+{
+  "name": "mermaid-view",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "beautiful-mermaid": "1.1.3",
+    "lovely-mermaid": "0.3.3"
+  },
+  "pi": {
+    "extensions": ["./index.ts"]
+  }
+}

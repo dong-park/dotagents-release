@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.dotagents.q2d</string>
+  <key>ProgramArguments</key>
+  <array><string>__NODE__</string><string>__HOME__/dotagents/tools/q2/q2d.mjs</string></array>
+  <key>RunAtLoad</key><true/>
+  <!-- q2d 는 상주 데몬이라 죽으면 다시 띄운다 -->
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>WorkingDirectory</key><string>__HOME__/dotagents/tools/q2</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>__NODEDIR__:__HOME__/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+    <key>SHELL</key><string>/bin/zsh</string>
+    <key>HOME</key><string>__HOME__</string>
+    <!-- q-tick 타이머 대신 q2d 가 1분마다 q tick 을 띄운다 -->
+    <key>Q2D_TICK</key><string>1</string>
+  </dict>
+  <key>StandardOutPath</key><string>__HOME__/.q2/q2d.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/.q2/q2d.log</string>
+</dict>
+</plist>

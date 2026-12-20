@@ -1,0 +1,94 @@
+/* 리본 완전 제거. Hider 없이도 동작 */
+.workspace-ribbon.mod-left, .side-dock-ribbon.mod-left { display: none !important; }
+/* 리본이 맡던 macOS 신호등 버튼 여백을 사이드바 탭 줄에 준다 */
+
+/* 탐색기 버튼 줄: 숨기지 않고 작고 흐리게, 호버 시 진해짐 */
+.nav-buttons-container { gap: 2px !important; padding: 2px 4px !important; justify-content: flex-start; }
+.nav-buttons-container .clickable-icon { padding: 3px !important; color: var(--text-faint); }
+.nav-buttons-container .clickable-icon svg { width: 14px; height: 14px; }
+.nav-buttons-container:hover .clickable-icon { color: var(--text-muted); }
+.nav-buttons-container .clickable-icon.is-active { background: transparent; color: var(--text-muted); }
+
+/* 뷰 헤더 우측 아이콘: 호버할 때만 */
+.view-header .view-actions { opacity: 0; transition: opacity .15s; }
+.view-header:hover .view-actions { opacity: 1; }
+
+/* ---- 파일 목록: IDE식 단일 계층 ---- */
+body { --nav-item-size: 13px; --nav-item-weight: 400; --nav-item-weight-hover: 400; --nav-item-padding: 2px 6px; }
+.nav-folder-title-content, .nav-file-title-content { font-size: 13px; font-weight: 400; }
+.nav-folder-title, .nav-file-title { padding-top: 2px !important; padding-bottom: 2px !important; margin-bottom: 0 !important; }
+/* 한 단계당 같은 들여쓰기, 가이드 선 제거 */
+.tree-item-children.nav-folder-children { margin-left: 14px !important; padding-left: 0 !important; border-left: none !important; }
+.nav-folder-children .nav-file { margin-left: 0 !important; }
+.nav-folder-children .nav-file-title { padding-left: 4px !important; }
+.nav-folder-children::before, .tree-item-children::before { display: none !important; }
+/* 접기 화살표는 작고 흐리게 */
+.nav-folder-collapse-indicator svg, .tree-item-icon.collapse-icon svg { width: 10px; height: 10px; }
+.tree-item-icon.collapse-icon { opacity: .45; }
+/* Iconize 아이콘 크기·색 */
+.iconize-icon, .nav-folder-title .iconize-icon, .nav-file-title .iconize-icon { color: var(--text-faint); }
+.iconize-icon svg { width: 14px; height: 14px; }
+
+
+
+
+
+
+/* ---- Home 대시보드: Bases 표 최소 손질 ---- */
+.bases-embed { margin: 0 0 28px !important; }
+.bases-embed .bases-toolbar, .bases-embed .bases-header, .bases-embed .bases-table-footer { display: none !important; }
+.bases-embed .bases-table-container { border: none !important; box-shadow: none !important; }
+.bases-embed .bases-table-header-icon, .bases-embed .bases-table-header-sort { display: none !important; }
+.bases-embed .bases-table-header { font-size: 11px; color: var(--text-faint); font-weight: 600; background: transparent !important; }
+.bases-embed .bases-td { font-size: 14px; }
+.bases-embed .bases-td a.internal-link { color: var(--text-normal); text-decoration: none; }
+.bases-embed .bases-td a.internal-link:hover { color: var(--text-accent); }
+.bases-embed .bases-rendered-value { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.bases-embed .bases-group-property { display: none !important; }
+.bases-embed .bases-group-value { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-faint); }
+.markdown-preview-view h2, .markdown-rendered h2 { margin-top: 8px; margin-bottom: 6px; }
+
+
+/* 본문 폭: 기본 40em과 전체 폭의 중간 */
+body { --line-width: 58em; --file-line-width: 58em; --max-width: 92%; }
+
+
+
+/* 본문 탭 줄: 얇고 흐리게. 사이드바 접었을 때 펼치기 버튼이 여기 남는다 */
+.mod-root .workspace-tab-header-container { height: 32px !important; background: transparent !important; border-bottom: none !important; }
+.mod-root .workspace-tab-header { max-width: 200px; }
+.mod-root .workspace-tab-header-inner-title { font-size: 12px; color: var(--text-muted); }
+.mod-root .workspace-tab-header.is-active .workspace-tab-header-inner-title { color: var(--text-normal); }
+.mod-root .workspace-tab-header-new-tab, .mod-root .workspace-tab-header-tab-list { opacity: 0; transition: opacity .15s; }
+.mod-root .workspace-tab-header-container:hover .workspace-tab-header-new-tab,
+.mod-root .workspace-tab-header-container:hover .workspace-tab-header-tab-list { opacity: 1; }
+.mod-root .sidebar-toggle-button { opacity: .6; }
+.mod-root .sidebar-toggle-button:hover { opacity: 1; }
+
+/* 사이드바 접힘 상태: 본문 탭 줄이 신호등 자리를 피하도록 여백 */
+body.is-hidden-frameless:not(.is-fullscreen) .mod-root .workspace-tabs.mod-top-left-space .workspace-tab-header-container { padding-left: 84px !important; }
+.mod-root .workspace-tabs.mod-top-left-space .sidebar-toggle-button.mod-left { display: flex !important; opacity: .7; }
+
+/* ---- 왼쪽 세로 아이콘 줄: 리본처럼 ---- */
+.mod-left-split .workspace-tabs { position: relative; }
+.mod-left-split .workspace-tab-container { padding-top: 40px; padding-left: 44px; }
+.mod-left-split .workspace-tab-header-container {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 44px; height: auto !important;
+  display: flex; flex-direction: column; align-items: center; padding: 44px 0 10px !important; gap: 4px;
+  background: var(--background-secondary); border: none !important; border-right: 1px solid var(--background-modifier-border) !important;
+  z-index: 5; box-sizing: border-box;
+}
+.mod-left-split .workspace-tab-header-container-inner { flex-direction: column; align-items: center; padding: 0 !important; gap: 4px; flex: 0 0 auto; width: 100%; }
+.mod-left-split .workspace-tab-header { width: 30px; height: 30px; margin: 0 !important; padding: 0 !important; border-radius: 7px; display: flex; align-items: center; justify-content: center; }
+.mod-left-split .workspace-tab-header-inner { padding: 0 !important; display: flex; align-items: center; justify-content: center; }
+.mod-left-split .workspace-tab-header-inner-icon { color: var(--text-muted); }
+.mod-left-split .workspace-tab-header-inner-icon svg { width: 17px; height: 17px; }
+.mod-left-split .workspace-tab-header:hover { background: var(--background-modifier-hover); }
+.mod-left-split .workspace-tab-header.is-active { background: var(--background-modifier-hover); }
+.mod-left-split .workspace-tab-header.is-active .workspace-tab-header-inner-icon { color: var(--text-normal); }
+.mod-left-split .workspace-tab-header-spacer, .mod-left-split .workspace-tab-header-new-tab, .mod-left-split .workspace-tab-header-tab-list { display: none !important; }
+.mod-left-split .sidebar-toggle-button.mod-left { position: static; margin-top: auto; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 7px; opacity: .6; }
+.mod-left-split .sidebar-toggle-button.mod-left:hover { opacity: 1; background: var(--background-modifier-hover); }
+/* 탐색기 버튼 줄과 목록의 좌우 여백 */
+.nav-buttons-container { padding: 4px 6px 6px !important; }
+.nav-files-container { padding-left: 2px; }

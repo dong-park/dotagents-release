@@ -1,0 +1,77 @@
+{
+  "settings": {
+    "migrated": 6,
+    "iconPacksPath": ".obsidian/icons",
+    "fontSize": 14,
+    "emojiStyle": "native",
+    "iconColor": null,
+    "recentlyUsedIcons": [
+      "LiArchive"
+    ],
+    "recentlyUsedIconsSize": 5,
+    "rules": [
+      {
+        "rule": ".*",
+        "icon": "LiFolder",
+        "for": "folders",
+        "order": 0,
+        "useFilePath": false
+      },
+      {
+        "rule": ".*",
+        "icon": "LiFileText",
+        "for": "files",
+        "order": 1,
+        "useFilePath": false
+      },
+      {
+        "rule": "^Home$",
+        "icon": "LiHouse",
+        "for": "files",
+        "order": 2,
+        "useFilePath": false
+      },
+      {
+        "rule": "^0-Home$",
+        "icon": "LiHouse",
+        "for": "folders",
+        "order": 3,
+        "useFilePath": false
+      },
+      {
+        "rule": "^1-inbox$",
+        "icon": "LiInbox",
+        "for": "folders",
+        "order": 4,
+        "useFilePath": false
+      },
+      {
+        "rule": "^0-schema$",
+        "icon": "LiDatabase",
+        "for": "folders",
+        "order": 5,
+        "useFilePath": false
+      }
+    ],
+    "extraMargin": {
+      "top": 0,
+      "right": 5,
+      "bottom": 0,
+      "left": 0
+    },
+    "iconInTabsEnabled": false,
+    "iconInTitleEnabled": false,
+    "iconInTitlePosition": "above",
+    "iconInFrontmatterEnabled": false,
+    "iconInFrontmatterFieldName": "icon",
+    "iconColorInFrontmatterFieldName": "iconColor",
+    "iconsBackgroundCheckEnabled": false,
+    "iconsInNotesEnabled": false,
+    "iconsInLinksEnabled": false,
+    "iconIdentifier": ":",
+    "lucideIconPackType": "native",
+    "debugMode": false,
+    "useInternalPlugins": false
+  },
+  "999-archive": "LiArchive"
+}

@@ -1,0 +1,1 @@
+{"type":"message","message":{"role":"assistant","content":[],"usage":{"input":500,"cacheRead":0,"cacheWrite":0,"totalTokens":600,"cost":{"input":0.1,"output":0.2,"cacheRead":0,"cacheWrite":0.1,"total":0.4}}}}

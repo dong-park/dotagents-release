@@ -1,0 +1,9 @@
+{
+  "name": "dotagents",
+  "version": "2.1.0",
+  "description": "Personal multi-agent environment (Claude Code, Grok, Gemini CLI, Codex) — global SKILL.md packages + Claude hooks.",
+  "author": "dong-park",
+  "homepage": "https://github.com/dong-park/dotagents-release",
+  "repository": "https://github.com/dong-park/dotagents-release",
+  "license": "MIT"
+}

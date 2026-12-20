@@ -1,0 +1,15 @@
+# q2d 상주 데몬. 코드가 바뀌면 0 으로 끝나므로 늘 다시 띄운다(launchd KeepAlive 와 같다).
+[Unit]
+Description=q2d: 카드별 대화 데몬 (unix socket ~/.q2/q2d.sock)
+After=default.target
+
+[Service]
+Type=simple
+Environment=PATH=__NODEDIR__:%h/.local/bin:%h/.pi/agent/bin:/usr/local/bin:/usr/bin:/bin
+WorkingDirectory=%h/dotagents/tools/q2
+ExecStart=__NODE__ %h/dotagents/tools/q2/q2d.mjs
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=default.target

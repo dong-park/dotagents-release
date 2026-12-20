@@ -1,0 +1,16 @@
+#!/bin/sh
+# q.mjs 를 node 로 돌린다. 타이머(systemd·launchd)는 nvm·fnm 의 node 를 PATH 에 두지 않는 때가 있어 직접 찾는다.
+self="$0"
+while [ -L "$self" ]; do
+  target="$(readlink "$self")"
+  case "$target" in /*) self="$target" ;; *) self="$(dirname "$self")/$target" ;; esac
+done
+here="$(cd "$(dirname "$self")" && pwd)"
+node="$(command -v node 2>/dev/null)"
+if [ -z "$node" ]; then
+  for candidate in $(ls -d "$HOME"/.nvm/versions/node/*/bin/node "$HOME"/.local/share/fnm/node-versions/*/installation/bin/node "$HOME"/Library/Application\ Support/fnm/node-versions/*/installation/bin/node 2>/dev/null | sort -V -r) /opt/homebrew/bin/node /usr/local/bin/node /usr/bin/node; do
+    [ -x "$candidate" ] && node="$candidate" && break
+  done
+fi
+[ -z "$node" ] && { echo "q: node 를 찾지 못했다." >&2; exit 127; }
+exec "$node" "$here/q.mjs" "$@"

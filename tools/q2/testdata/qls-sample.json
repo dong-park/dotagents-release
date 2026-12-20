@@ -1,0 +1,172 @@
+{
+ "machine": "studio-mac",
+ "cap": 10,
+ "home": "/Users/me/.queue",
+ "skill": "/Users/me/dotagents/skills/queue/SKILL.md",
+ "auto": [],
+ "pull": null,
+ "queues": [
+  {
+   "name": "myrepo",
+   "running": null,
+   "workers": [],
+   "inbox": 4,
+   "items": [
+    {
+     "id": "610",
+     "queue": "myrepo",
+     "state": "inbox",
+     "file": "/Users/me/.queue/myrepo/inbox/610-sample.md",
+     "mtime": 1803946320000,
+     "kind": "result",
+     "top": "결과",
+     "title": "지출 목록을 날짜별로 묶는다",
+     "short": "지출 날짜별 묶기",
+     "pr": "https://github.com/example-org/budget-app/pull/31",
+     "ci": {
+      "state": "success",
+      "head": "5e1f0a9"
+     },
+     "check": null,
+     "chief_asked": false,
+     "reserve": null,
+     "judge": null,
+     "running": false,
+     "live": false,
+     "queued": 0,
+     "questions": [],
+     "summary": "날짜 머리줄 아래에 그날 지출을 모았다"
+    },
+    {
+     "id": "620",
+     "queue": "myrepo",
+     "state": "inbox",
+     "file": "/Users/me/.queue/myrepo/inbox/620-sample.md",
+     "mtime": 1803946800000,
+     "kind": null,
+     "top": "답",
+     "title": "영수증 사진 크기를 줄인다",
+     "short": "영수증 사진 줄이기",
+     "pr": null,
+     "ci": null,
+     "check": null,
+     "chief_asked": false,
+     "reserve": null,
+     "judge": null,
+     "running": false,
+     "live": false,
+     "queued": 0,
+     "questions": [],
+     "summary": "답을 받아 다시 할 차례다"
+    },
+    {
+     "id": "630",
+     "queue": "myrepo",
+     "state": "inbox",
+     "file": "/Users/me/.queue/myrepo/inbox/630-sample.md",
+     "mtime": 1803947100000,
+     "kind": "result",
+     "top": "결과",
+     "title": "월별 합계에 예산선을 그린다",
+     "short": "예산선 그리기",
+     "pr": "https://github.com/example-org/budget-app/pull/34",
+     "ci": {
+      "state": "success",
+      "head": "9b2c771"
+     },
+     "check": null,
+     "chief_asked": true,
+     "reserve": null,
+     "judge": null,
+     "running": false,
+     "live": false,
+     "queued": 0,
+     "questions": [],
+     "summary": "막대 위에 예산선을 그렸다"
+    },
+    {
+     "id": "640",
+     "queue": "myrepo",
+     "state": "inbox",
+     "file": "/Users/me/.queue/myrepo/inbox/640-sample.md",
+     "mtime": 1803947460000,
+     "kind": "question",
+     "top": "질문",
+     "title": "카테고리 색을 사용자가 고르게 할까",
+     "short": "카테고리 색 고르기",
+     "pr": null,
+     "ci": null,
+     "check": null,
+     "chief_asked": false,
+     "reserve": null,
+     "judge": null,
+     "running": false,
+     "live": false,
+     "queued": 0,
+     "questions": [
+      {
+       "label": "범위",
+       "text": "어디까지 바꿀까?",
+       "options": [
+        {
+         "key": "A",
+         "text": "기본 색 8개 중에서",
+         "rec": true
+        },
+        {
+         "key": "B",
+         "text": "색상 선택기 전체"
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "650",
+     "queue": "myrepo",
+     "state": "done",
+     "file": "/Users/me/.queue/myrepo/done/650-sample.md",
+     "mtime": 1803940200000,
+     "kind": "result",
+     "top": null,
+     "title": "첫 화면 불러오기를 빠르게 한다",
+     "short": "첫 화면 빠르게",
+     "pr": "https://github.com/example-org/budget-app/pull/28",
+     "ci": null,
+     "check": null,
+     "chief_asked": false,
+     "reserve": null,
+     "judge": null,
+     "running": false,
+     "live": false,
+     "queued": 0,
+     "questions": [],
+     "summary": "목록을 나눠 불러온다"
+    },
+    {
+     "id": "660",
+     "queue": "myrepo",
+     "state": "done",
+     "file": "/Users/me/.queue/myrepo/done/660-sample.md",
+     "mtime": 1803942000000,
+     "kind": null,
+     "top": null,
+     "title": "설정 화면 글자를 다듬는다",
+     "short": "설정 글자 다듬기",
+     "pr": null,
+     "ci": null,
+     "check": null,
+     "chief_asked": false,
+     "reserve": null,
+     "judge": null,
+     "running": false,
+     "live": false,
+     "queued": 0,
+     "questions": [],
+     "summary": "띄어쓰기와 맞춤법을 고쳤다"
+    }
+   ],
+   "stems": []
+  }
+ ]
+}

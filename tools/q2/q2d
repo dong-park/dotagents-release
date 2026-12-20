@@ -1,0 +1,3 @@
+#!/bin/sh
+self="$0"; while [ -L "$self" ]; do t="$(readlink "$self")"; case "$t" in /*) self="$t";; *) self="$(dirname "$self")/$t";; esac; done
+exec "$(cd "$(dirname "$self")" && pwd)/q2" daemon "$@"

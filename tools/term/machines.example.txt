@@ -1,0 +1,2 @@
+# term machines 가 rex hosts 와 함께 보이는 기기. ~/.config/dotagents/machines.txt 로 복사해서 고친다.
+# my-server

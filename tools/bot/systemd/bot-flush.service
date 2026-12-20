@@ -1,0 +1,10 @@
+# bot room flush 를 한 번 돌린다: 미뤄 둔 귓속말, 다시 켜기, 방의 말을 전한다. bot-flush.timer 가 5분마다 부른다.
+# 보드 배차(bot board tick)는 q 큐로 옮겼다 (tools/q).
+[Unit]
+Description=bot room flush: 미뤄 둔 전달을 다시 해 본다
+
+[Service]
+Type=oneshot
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=%h/.local/bin/bot room flush
+TimeoutStartSec=120

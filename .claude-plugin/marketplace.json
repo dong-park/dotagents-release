@@ -1,0 +1,5 @@
+{
+  "name": "dotagents",
+  "owner": { "name": "dong-park" },
+  "plugins": [{ "name": "session-history", "source": "./mods/session-history" }]
+}
