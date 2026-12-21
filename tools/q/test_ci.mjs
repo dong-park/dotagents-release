@@ -248,7 +248,7 @@ test("결과 카드를 고르면 오른쪽 판 머리 아래 점검·판정 칸�
   assert.ok(top > 0, "점검 카드가 있다");
   const box = right.slice(top, right.findIndex((l, i) => i > top && l.startsWith("┗")) + 1).map((l) => l.trimEnd());
   assert.deepEqual(box, [
-    "┏━ 점검 · myrepo/080 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓",
+    "┏━ 점검 · myrepo/080 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓",
     "┃ PR #197 · head d9e6cc9                             ┃",
     "┣━ 점검 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┫",
     "┃ CI      ▓▓░░░░░ 1/3    도는 중 3분 · test 외 1     ┃",

@@ -409,13 +409,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         : [['j/k', '이동'], ['Enter', '대화'], ['m', '말하기'], ['i', r?.kind === 'card' ? '작업 보기' : '현황']];
       if (r?.kind === 'card' && r.it?.state === 'inbox') keys.push(['o', '확인'], ['F', '답']);
       if (r?.kind === 'card' || r?.kind === 'stem') keys.push(['a', '새 작업']);
+      if (r?.kind === 'stem' && !r.live && !r.ended) keys.push(['X', '빼기']);
       if (dn && r?.kind !== 'decide') keys.unshift(['d', `정할 것 ${dn}`]);
       keys.push(['?', '도움'], ['q', '끝']);
     }
     return keys;
   }
   const HELP = { board: true, title: '키', sections: [
-    { label: '목록 묶음', lines: ['# 내 차례          내가 정할 것 (제목이 굵다)', '# 작업 중          일꾼이 도는 중', '# 기다림           CI·판정·예약·할 일', '# 줄기             진행 중인 작업 묶음 (Enter 로 묶음 대화)', '# 운영 반영만 남음  작업 묶음 반영만 남음', '줄: 시각 제목 @큐/번호 꼬리 (오늘이 아니면 월/일)'] },
+    { label: '목록 묶음', lines: ['# 내 차례          내가 정할 것 (제목이 굵다)', '# 작업 중          일꾼이 도는 중', '# 기다림           CI·판정·예약·할 일', '# 줄기             진행 중인 작업 묶음 (Enter 로 묶음 대화)', '# 운영 반영만 남음  작업 묶음 반영만 남음 (X 로 빼기 · y 로 확인)', '줄: 시각 제목 @큐/번호 꼬리 (오늘이 아니면 월/일)'] },
     { label: '목록', lines: ['j/k ↓↑   작업 옮기기', 'Enter    그 작업 대화 열기 (맨 위 줄은 정할 것)', 'm · Tab  말하기 (맨 위 줄에서는 전체 대화)', 'i        작업 상태(작업) · 현황(작업 묶음)', 'e        끝난 줄기 (날짜별 · Enter 대화 · a 새 작업으로 다시 살리기 · e·Esc 진행 목록)', 'd        정할 것만 한 장씩 (n 다음 · p 이전 · s 나중에)', '끌기     대화 긁어 복사 · 두 번 누르면 말 한 덩이', '붙여넣기 여러 줄 그대로 · Alt+Enter·Ctrl+J 줄바꿈', 'q        끝'] },
     { label: '작업 (내 확인 필요)', lines: ['i → m    반영 (y 로 확인)', 'o        확인함 기록 (y 로 확인)', 'F        답 보내기', 'a        새 작업 넣기'] },
     { label: '말하기', lines: ['Enter    보내기', 'Esc      목록으로'] },

@@ -1,0 +1,39 @@
+# vX.Y.Z 태그를 밀면 공개 저장소(dotagents-release)에 올리고 npm 에 @dongpark/dotagents 를 낸다.
+# 공개 저장소: 비밀값 RELEASE_DEPLOY_KEY(그 저장소에만 쓰기 권한이 있는 배포 키).
+# npm: 토큰 없이 trusted publishing(OIDC)으로 낸다. npmjs.com 패키지 설정에 이 저장소·release.yml 이 등록돼 있어야 한다.
+name: release
+on:
+  push:
+    tags: ["v*.*.*"]
+permissions:
+  contents: read
+  id-token: write
+concurrency: release
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: trusted publishing 이 되는 npm
+        run: npm install -g npm@latest
+      - name: 런처 시험
+        run: node --test --test-name-pattern="런처" tools/dotagents/test_dotagents.mjs
+      - name: 배포 키
+        env:
+          KEY: ${{ secrets.RELEASE_DEPLOY_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/release_key
+          chmod 600 ~/.ssh/release_key
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts
+      - name: 내기
+        env:
+          RELEASE_PUSH_URL: git@github.com:dong-park/dotagents-release.git
+          GIT_SSH_COMMAND: ssh -i ~/.ssh/release_key -o IdentitiesOnly=yes
+        run: sh scripts/release.sh "$GITHUB_REF_NAME"

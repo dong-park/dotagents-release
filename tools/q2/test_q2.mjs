@@ -429,17 +429,17 @@ test('사이드바: 상태로 묶은 목록 — 맨 위 상태 한 줄, # 묶음
     '                                                            ',
     ' # 내 차례                                                  ',
     ' test_ci 5개 실패 @dotagents/350 studio-mac-2 · 맡김        ',
-    ' 예산 초과경고·한도 저장 @myrepo/040                  ',
+    ' 예산 초과경고·한도 저장 @myrepo/040                        ',
     '                                                            ',
     ' # 작업 중                                                  ',
-    ' 지출 분류·AI 추천기 @myrepo/410                       ',
+    ' 지출 분류·AI 추천기 @myrepo/410                            ',
     '                                                            ',
     ' # 기다림                                                   ',
-    ' 알림 끄기 버튼 @myrepo/050 ci 기다림                 ',
-    ' 알림 글에 금액과 날짜를 붙인다 아주 긴 제… @myrepo/420',
+    ' 알림 끄기 버튼 @myrepo/050 ci 기다림                       ',
+    ' 알림 글에 금액과 날짜를 붙인다 아주 긴 제목이 … @myrepo/420',
     '                                                            ',
     ' # 줄기                                                     ',
-    ' 줄기 가계부 알림 고치기 · 카드 2장 @myrepo           ',
+    ' 줄기 가계부 알림 고치기 · 카드 2장 @myrepo                 ',
     '>                                                           ',
   ]);
   const ls = sb.render({ width: 60 });
@@ -2021,4 +2021,41 @@ test('OSC 11 대답으로 바탕 밝기를 안다', () => {
   assert.equal(bgIsLight('\x1b]11;rgb:f5f5/f3f3/fafa\x1b\\'), true);
   assert.equal(bgIsLight('\x1b]11;rgb:1e1e/1e1e/2e2e\x07'), false);
   assert.equal(bgIsLight('x'), null);
+});
+
+// ---------- 막힌 줄기 빼기 (agent-env/520) ----------
+import { buildRows as b520, endedRows as e520, cardParts as cp520, commandOf as co520 } from './sidebar.mjs';
+const snap520 = (stems) => [{ name: 'mac', snap: { queues: [{ name: 'skills', items: [{ id: '010', state: 'done', title: '검사기' }], stems }] } }];
+test('520 막힌 줄기는 「운영 반영만 남음」에 까닭과 함께 보이고, 끝난 줄기 보기에는 없다', () => {
+  const st = { branch: 'stem/handover-guide', topic: '검사기', ids: ['010'], count: 1, exportable: false, blocked: '리포 보관됨', ended: 1 };
+  const rows = b520(snap520([st]));
+  const r = rows.find((x) => x.kind === 'stem');
+  assert.equal(r.group, 'land');
+  assert.match(cp520(r).tail, /리포 보관됨 · X 빼기/);
+  assert.equal(e520(snap520([st])).n, 0);
+  // q ls 가 뺀 줄기를 보내지 않으면 줄도 없다. 내보낼 수도 막히지도 않은 줄기는 끝난 줄기다.
+  assert.equal(b520(snap520([])).some((x) => x.kind === 'stem'), false);
+  assert.equal(b520(snap520([{ ...st, blocked: undefined }])).some((x) => x.kind === 'stem'), false);
+  assert.match(cp520(b520(snap520([{ ...st, blocked: undefined, exportable: true, failed: { error: 'x' } }])).find((x) => x.kind === 'stem')).tail, /내보내기 실패/);
+});
+test('520 운영 반영만 남은 줄기에서 X → y 면 q land <큐> <가지> --drop "<까닭>" 을 부른다. 다른 키는 그만둔다', async () => {
+  const st = { branch: 'stem/handover-guide', topic: '검사기', ids: ['010'], count: 1, exportable: false, blocked: '리포 보관됨', ended: 1 };
+  const sent = [];
+  const sb = createSidebar({ machines: snap520([st]), run: async (m, req) => { sent.push([m, req]); return { ok: true, text: '됨' }; } });
+  assert.ok(sb.select('mac', '_stem/handover-guide'));
+  sb.key('X');
+  assert.equal(sb.mode, 'confirm');
+  assert.match(sb.render({ width: 80 }).at(-1), /작업 묶음을 뺄까요\? \(리포 보관됨\)/);
+  sb.key('n');
+  assert.equal(sb.mode, 'list');
+  assert.equal(sent.length, 0);
+  sb.key({ name: 'ㅌ', text: 'ㅌ' });
+  await sb.key('y');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0][0], 'mac');
+  assert.deepEqual(co520(sent[0][1]).args, ['land', 'skills', 'stem/handover-guide', '--drop', '리포 보관됨']);
+  // 카드 줄에서는 X 가 아무것도 하지 않는다.
+  const sb2 = createSidebar({ machines: [{ name: 'mac', snap: { queues: [{ name: 'a', items: [{ id: '001', state: 'inbox', kind: 'result', title: 't' }] }] } }], run: async () => ({ ok: true }) });
+  sb2.select('mac', 'a/001'); sb2.key('X');
+  assert.equal(sb2.mode, 'list');
 });

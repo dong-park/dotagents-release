@@ -14,7 +14,7 @@ import { promptLines } from './chat.mjs';
 export const GLOBAL = '_global';
 export const DECIDE = '_decide';   // 맨 위 「정할 것」 줄
 export const SIDEBAR_W = 32;
-const ACTION_LABEL = { merge: '반영', ok: '확인', answer: '답', add: '새 작업', say: '다시' };
+const ACTION_LABEL = { merge: '반영', ok: '확인', answer: '답', add: '새 작업', say: '다시', drop: '빼기' };
 
 // ---------- 한글 자판 ----------
 // 한글 자판을 켠 채 목록 키를 누르면 낱자(ㅓ)나 조합된 글자(어)가 온다. 두벌식 자리대로 영문 키로 돌린다.
@@ -138,7 +138,8 @@ export function buildRows(machines = [], _folded = new Set(), { now = Date.now()
         const ids = new Set([...(st.ids ?? []).map(String), ...items.filter((it) => st.branch && it.land === st.branch).map((it) => String(it.id))]);
         const members = [...ids].map((id) => byId.get(id)).filter(Boolean);
         const live = members.filter((it) => it.state !== 'done').length;
-        if (!live && !st.exportable) continue;
+        // 막힌 줄기(리포 보관됨·원격 가지 없음)도 까닭과 함께 「운영 반영만 남음」에 둔다. X 로 뺀다(agent-env/520).
+        if (!live && !st.exportable && !(st.blocked && !st.dropped)) continue;
         const card = stemCard(st);
         by.get(live ? 'stem' : 'land').push({ kind: 'stem', machine: m.name, queue: q.name, card, stem: st, depth: 0, selectable: true, other, live,
           unread: unread.has(card), at: Math.max(0, ...members.map((it) => Number(it.mtime ?? 0))) });
@@ -165,7 +166,7 @@ export function endedRows(machines = [], { now = Date.now() } = {}) {
     for (const q of m.snap?.queues ?? []) {
       const items = new Map((q.items ?? []).map((it) => [String(it.id), it]));
       for (const st of q.stems ?? []) {
-        if (!/^(stem|batch)\//.test(String(st.branch ?? '')) || st.exportable || st.left?.length) continue;
+        if (!/^(stem|batch)\//.test(String(st.branch ?? '')) || st.exportable || st.blocked || st.left?.length) continue;
         if ((st.ids ?? []).some((id) => items.get(String(id)) && items.get(String(id)).state !== 'done')) continue;
         list.push({ kind: 'stem', machine: m.name, queue: q.name, card: stemCard(st), stem: st, depth: 0, selectable: true, other, live: 0, ended: true, at: Number(st.ended ?? 0) });
       }
@@ -197,7 +198,9 @@ export function cardParts(r, now = Date.now()) {
     const topic = String(r.stem.topic ?? r.card.slice(6));
     // 끝난 줄기는 날짜 묶음 아래라 시각만(HH:MM) 쓴다.
     if (r.ended) return { when: r.at ? whenOf(r.at, r.at) : '', title: `${topic} · 카드 ${r.stem.count ?? (r.stem.ids ?? []).length}장`, at: `@${r.queue}`, tail: r.other ? r.machine : '' };
-    return { when: whenOf(r.at, now), title: r.live ? `줄기 ${topic} · 카드 ${r.live}장` : topic, at: `@${r.queue}`, tail: r.other ? r.machine : '' };
+    // 운영 반영만 남은 줄기 꼬리: 막힌 까닭이나 지난 내보내기 실패(agent-env/520).
+    const why = r.live ? '' : r.stem.blocked ? `${r.stem.blocked} · X 빼기` : r.stem.failed ? '내보내기 실패' : '';
+    return { when: whenOf(r.at, now), title: r.live ? `줄기 ${topic} · 카드 ${r.live}장` : topic, at: `@${r.queue}`, tail: [r.other ? r.machine : '', why].filter(Boolean).join(' · ') };
   }
   return { when: whenOf(r.at ?? r.it?.mtime, now), title: titleOf(r.it), at: `@${r.card}`, tail: tailOf(r) };
 }
@@ -231,6 +234,8 @@ export function commandOf(req) {
   const { action, card, text } = req;
   if (action === 'merge') return { args: ['pr', card, '--run'] };
   if (action === 'ok') return { args: ['ok', card] };
+  // 줄기 빼기: q land <큐> <가지> --drop "<까닭>" (agent-env/520).
+  if (action === 'drop') return { args: ['land', req.queue, req.branch, '--drop', String(text ?? req.why ?? '').trim() || '주인이 뺌'] };
   // 결정 판의 「다시」: 말을 표준 입력으로 준다(여러 줄).
   if (action === 'say') return { args: ['say', card], input: `${String(text ?? '').trim()}\n` };
   if (action === 'answer') return { args: ['answer', card, String(text ?? '').trim()] };
@@ -325,6 +330,13 @@ export function createSidebar({ machines = [], run, onOpen = () => {}, now = Dat
       pending = { action, machine: r.machine, queue: r.queue, card: r.card, topic: r.kind === 'stem' ? r.stem.topic : undefined };
       mode = 'input'; input = ''; return;
     }
+    if (action === 'drop') {
+      if (r.kind !== 'stem' || r.live || r.ended) { status = '운영 반영만 남은 작업 묶음에서 X'; return; }
+      const why = r.stem.blocked ?? (r.stem.failed ? '내보내기 실패' : '주인이 뺌');
+      pending = { action, machine: r.machine, queue: r.queue, card: r.card, branch: r.stem.branch, why, title: String(r.stem.topic ?? ''),
+        ask: `작업 묶음을 뺄까요? (${why}) 다시 뜨지 않아요`, yes: false };
+      mode = 'confirm'; return;
+    }
     if (r.kind !== 'card') { status = r.kind === 'stem' ? '작업 묶음 일은 대화로 말해 주세요' : '작업을 고른 뒤 눌러 주세요'; return; }
     if ((action === 'merge' || action === 'ok') && r.it.state !== 'inbox') { status = `${r.it.id} 는 내 확인이 필요한 작업이 아니에요`; return; }
     // 제목은 q 결과 한 줄에서 PO 말로 바꾸지 않을 글이다(runAction keep).
@@ -392,6 +404,7 @@ export function createSidebar({ machines = [], run, onOpen = () => {}, now = Dat
       // 한글 자판: ㅓ→j · ㅁ→m · ㄹ→F(Shift 를 눌러도 ㄹ 이다) · ㅛ→y.
       let key = text && /^[^\x00-\x7f]$/.test(text) ? qwertyOf(text) ?? name : name;
       if (key === 'f' && name !== 'f') key = 'F';
+      if (key === 'x' && name !== 'x') key = 'X';   // ㅌ 은 X(줄기 빼기)다
       if (mode === 'confirm') {
         // ←→(↑↓·Tab)로 「한다 · 안 한다」를 옮기고 Enter 로 정한다. y·n 은 바로 정한다.
         if (key === 'left' || key === 'up' || key === 'h') { pending.yes = true; return null; }
@@ -414,6 +427,7 @@ export function createSidebar({ machines = [], run, onOpen = () => {}, now = Dat
       else if (key === 'o') ask('ok');
       else if (key === 'F') ask('answer');
       else if (key === 'a') ask('add');
+      else if (key === 'X') ask('drop');
       return null;
     },
     // 줄 목록. height 가 있으면 고른 줄이 보이게 잘라 보이고, 맨 아래 한 줄은 확인·입력·결과·키 안내다.

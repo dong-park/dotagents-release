@@ -263,6 +263,19 @@ test("런처: 검증한 커밋을 받고 파일이 그 트리와 같을 때만 �
   r = run(["check"], { DOTAGENTS_REPO: "https://example.invalid/other.git" });
   assert.equal(r.status, 1); assert.match(strip(r.stderr), /origin 이 .* 가 아니다/);
 
+  // url.<x>.insteadOf 로 git 이 주소를 바꿔 보여도 적힌 origin 이 같으면 돈다.
+  fs.writeFileSync(path.join(home, ".gitconfig"), `[url "git@example.invalid:"]\n\tinsteadOf = ${bare}\n`);
+  r = run(["check"]);
+  assert.equal(r.status, 0, r.stderr);
+  fs.rmSync(path.join(home, ".gitconfig"));
+  // https 꼴과 ssh 꼴로 적은 같은 저장소는 같다. 다른 저장소는 여전히 멈춘다.
+  g(dir, "remote", "set-url", "origin", "https://github.com/o/r.git");
+  r = run(["check"], { DOTAGENTS_REPO: "git@github.com:o/r.git" });
+  assert.equal(r.status, 0, r.stderr);
+  r = run(["check"], { DOTAGENTS_REPO: "git@github.com:o/other.git" });
+  assert.equal(r.status, 1); assert.match(strip(r.stderr), /origin 이 .* 가 아니다/);
+  g(dir, "remote", "set-url", "origin", bare);
+
   // release.json 이 없거나 버전이 다르면 받지도 않는다.
   const bare2 = pack(work, null);
   const home2 = tmp("norel");

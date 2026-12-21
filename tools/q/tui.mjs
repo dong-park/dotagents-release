@@ -200,7 +200,7 @@ export function qwertyOf(text) {
 // ---------- 키 목록 ----------
 // 모드마다 키. mode "*" 는 어디서나다. codes 는 받는 키 이름(배열이나 함수)이고 when 은 지금 되는지다.
 // 입력줄 키 안내는 지금 모드에서 when 이 참인 것만(HINTS), ? 목록은 모두를 보인다. 둘 다 이 목록에서만 만든다.
-export const MODES = { view: "보기", write: "쓰기", pr: "PR", reserve: "예약", dest: "행선지", destname: "새 행선지", palette: "명령판", command: "명령줄", confirm: "확인", help: "키 목록", chief: "chief 창", "*": "어디서나" };
+export const MODES = { view: "보기", write: "쓰기", pr: "PR", reserve: "예약", dest: "행선지", destname: "새 행선지", palette: "명령판", command: "명령줄", confirm: "확인", dropstem: "줄기 빼기", help: "키 목록", chief: "chief 창", "*": "어디서나" };
 const card = (t) => Boolean(t.curCard());
 export const KEYS = [
   { mode: "view", key: "j/k", label: "고르기 (모달에서는 정할 것·자동 한 일)", codes: ["j", "k", "down", "up"], run: (t, k) => t.move(k === "j" || k === "down" ? 1 : -1) },
@@ -215,6 +215,8 @@ export const KEYS = [
   { mode: "view", key: "v", label: "머지 예약할 카드 고르기·풀기", codes: ["v"], when: (t) => t.canReserve(), run: (t) => t.toggleMark(t.curCard()) },
   { mode: "view", key: "r", label: "고른 카드 머지 예약 (없으면 지금 카드)", codes: ["r"], when: (t) => t.s.marks.size > 0 || t.canReserve(), run: (t) => t.askReserve() },
   { mode: "view", key: "x", label: "줄기 내보내기 (줄기 머리줄에서 PR 열기)", codes: ["x"], when: (t) => Boolean(t.exportStemLine()), run: (t) => t.exportStem() },
+  // X: 내보내지 않을 줄기를 뺀다. y/N 뒤 q land --drop 을 부른다(agent-env/520).
+  { mode: "view", key: "X", label: "줄기 빼기 (줄기 머리줄에서 y/N 뒤 q land --drop)", codes: ["X"], when: (t) => Boolean(t.exportStemLine()), run: (t) => t.askDropStem() },
   { mode: "view", key: "o", label: "끝으로", codes: ["o"], when: (t) => t.curItem()?.state === "inbox", run: (t) => t.askOk(t.curCard()) },
   { mode: "view", key: "O", label: "확인한 카드 바로 끝으로", codes: ["O"], when: (t) => t.curItem()?.state === "inbox", run: (t) => t.quickOk(t.curCard()) },
   { mode: "view", key: "c", label: "chief", codes: ["c"], when: card, run: (t) => t.toChief(t.curCard()) },
@@ -255,6 +257,8 @@ export const KEYS = [
   { mode: "command", key: "Esc", label: "그만", codes: ["esc"], run: (t) => t.cancel() },
   { mode: "confirm", key: "y/o", label: "끝으로 보내기", codes: ["y", "o"], run: (t) => t.confirmYes() },
   { mode: "confirm", key: "N/Esc", label: "그만 (다른 키도)", codes: (t, k) => k !== "y" && k !== "o" && k !== "ctrl+c", run: (t) => t.confirmNo() },
+  { mode: "dropstem", key: "y", label: "줄기 빼기", codes: ["y"], run: (t) => t.dropStemYes() },
+  { mode: "dropstem", key: "N/Esc", label: "그만 (다른 키도)", codes: (t, k) => k !== "y" && k !== "ctrl+c", run: (t) => t.dropStemNo() },
   { mode: "chief", key: "Enter", label: "chief 에게 보내기", codes: ["enter"], run: (t) => t.chiefSend() },
   { mode: "chief", key: "Ctrl+U", label: "지우기", codes: ["ctrl+u"], run: (t) => t.clearInput() },
   { mode: "chief", key: "Esc", label: "닫기", codes: ["esc"], run: (t) => t.closeChief() },
@@ -722,10 +726,12 @@ export function treeRows(rows, { fold = new Set(), lines = lineagesOf(rows), ste
     if (!qs.has(k)) qs.set(k, []);
     qs.get(k).push(r);
   }
-  for (const st of stems.filter((x) => x.exportable)) { const k = `${st.machine}\u0000${st.queue}`; if (!qs.has(k)) qs.set(k, []); }
+  // 막힌 줄기(리포 보관됨·원격 가지 없음)도 까닭과 함께 머리줄을 둔다. 주인이 X 로 뺀다(agent-env/520).
+  const shownStem = (x) => (x.exportable || x.blocked) && !x.dropped;
+  for (const st of stems.filter(shownStem)) { const k = `${st.machine}\u0000${st.queue}`; if (!qs.has(k)) qs.set(k, []); }
   for (const [k, members] of qs) {
     const [machine, queue] = k.split("\u0000");
-    const qStems = stems.filter((x) => x.machine === machine && x.queue === queue && x.exportable);
+    const qStems = stems.filter((x) => x.machine === machine && x.queue === queue && shownStem(x));
     // 카드 줄이 하나도 없고 내보낼 줄기만 보이면, 큐 머리줄 수는 그 줄기들의 카드 수다(「0장」으로 보이지 않게).
     const onlyStems = members.length ? {} : { count: qStems.reduce((n, x) => n + (x.count ?? 0), 0) };
     const Q = { key: `queue|${machine}|${queue}`, machine, queue, members, ...queueCounts(members), ...onlyStems };
@@ -754,7 +760,7 @@ export function treeRows(rows, { fold = new Set(), lines = lineagesOf(rows), ste
     // 목록에 카드 줄이 없어 아직 머리줄이 없는 내보낼 줄기. 머리줄 하나만 둔다.
     // stems 에는 모든 줄기 가지가 온다. 내보낼 수 없는 줄기(머지했거나 PR 을 열어 둔 줄기, 줄기가 아닌 기준 브랜치)는 카드가 다 숨으면 머리줄도 없다.
     const shown = new Set(lines.filter((L) => L.stem).map((L) => L.stem.branch));
-    for (const st of qStems.filter((x) => x.exportable && !shown.has(x.branch))) {
+    for (const st of qStems.filter((x) => !shown.has(x.branch))) {
       const key = `stem|${machine}|${queue}|${st.branch}`;
       out.push({ head: true, stem: true, key, folded: fold.has(key), level: 1, group: 4, card: null, info: null, it: null, x: null,
         line: { key, machine, queue, name: st.branch, topic: st.topic, byTopic: true, roots: [], members: [], ends: [], ids: [], up: new Map(), stem: st } });
@@ -883,7 +889,9 @@ export function queueLines(qs, { width = 0, color = false, self = null } = {}) {
 export function lineHeadParts(L, where = "") {
   const { count, decide, working } = lineCounts(L);
   // 내보낼 수 있는 줄기: 카드가 모두 끝났고 줄기 PR 을 아직 열지 않았다. 주인이 x 로 내보낸다(dotagents/100).
-  const exportable = L.stem?.exportable ? [[DIM, " · "], [33, "내보낼 수 있음"]] : [];
+  // 막힌 줄기는 까닭(빨강), 지난 내보내기가 실패한 줄기는 「내보내기 실패」를 붙인다(agent-env/520).
+  const exportable = L.stem?.exportable ? [[DIM, " · "], [33, "내보낼 수 있음"], ...(L.stem.failed ? [[DIM, " · "], [31, "내보내기 실패"]] : [])]
+    : L.stem?.blocked && !L.stem.dropped ? [[DIM, " · "], [31, `${L.stem.blocked} · X 빼기`]] : [];
   return [L.topic, [[DIM, ` · ${count}장`], ...exportable, ...(decide ? [[DIM, " · "], [33, `정할 것 ${decide}`]] : []), ...(working ? [[DIM, " · "], [32, `하는 중 ${working}`]] : []), ...(where ? [[DIM, where]] : [])]];
 }
 
@@ -1999,7 +2007,33 @@ export class Board {
     const L = this.exportStemLine();
     if (!L) { this.note("줄기 머리줄에서 누른다 · 카드가 모두 끝나면 「내보낼 수 있음」이 보인다", "error"); this.draw(); return; }
     if (L.stem.exportable) return this.destOpen(L);
+    // 막힌 줄기는 PR 을 열려 하지 않는다. 까닭과 빼는 키를 알린다(agent-env/520).
+    if (L.stem.blocked) { this.note(`${L.topic} 줄기는 ${L.stem.blocked} · PR 을 열지 않는다 · X 로 뺀다`, "error"); this.draw(); return; }
     return this.runLand(L, []);
+  }
+  // ----- 줄기 빼기 (agent-env/520) -----
+  // X: y/N 을 묻고 q land <큐> <가지> --drop "<까닭>" 을 부른다. 까닭은 막힌 까닭 → 지난 실패 → 「주인이 뺌」 순서다.
+  askDropStem() {
+    const L = this.exportStemLine();
+    if (!L) { this.note("줄기 머리줄에서 누른다", "error"); this.draw(); return; }
+    const why = L.stem.blocked ?? (L.stem.failed ? "내보내기 실패" : "주인이 뺌");
+    this.s.dropstem = { line: L, why };
+    this.s.mode = "dropstem";
+    this.dirty(); this.draw();
+  }
+  dropStemNo() { const d = this.s.dropstem; this.s.mode = "view"; this.s.dropstem = null; this.note(`${d ? `${d.line.topic} ` : ""}줄기 빼기 그만뒀다 · 바꾼 것 없음`); }
+  async dropStemYes() {
+    const { line: L, why } = this.s.dropstem;
+    this.s.mode = "view"; this.s.dropstem = null;
+    const remote = L.machine !== this.ctx.self ? L.machine : null;
+    this.note(`${L.topic} 줄기를 빼는 중 · ${L.stem.branch}`);
+    this.draw();
+    const r = await this.ctx.q(["land", L.queue, L.stem.branch, "--drop", why], remote);
+    if (r.code === 0) this.note(`${L.topic} 줄기를 뺐다 · ${why} · 다시 뜨지 않는다`);
+    else this.note(`${L.topic} 줄기를 빼지 못했다 · ${firstLine(r.err || r.out) || `종료 코드 ${r.code}`}`, "error");
+    if (remote) await this.readMachine(remote);
+    else this.localChanged();
+    this.draw();
   }
   // ----- 행선지 고르기 -----
   // 가지 목록은 그 기기의 q land --dests 로 읽는다(다른 기기 줄기는 그 기기 q). 관제판을 띄운 동안 줄기마다 한 번만 읽는다.
@@ -2682,6 +2716,9 @@ export class Board {
       else if (rv?.error) rows.push(clip(`${prompt} ${p(31, rv.error)} ${p(DIM, "· Esc 그만")}`, w));
       else if (rv?.heads) rows.push(clip(`${prompt} ${p("1;33", this.reserveText(w - 1 - cols(strip(prompt)) - 1))}`, w));
       else rows.push(clip(`${prompt} ${p(DIM, "Esc 그만")}`, w));
+    } else if (mode === "dropstem") {
+      const d = this.s.dropstem;
+      rows.push(clip(`${prompt} ${p("1;33", `${d.line.queue}/${d.line.topic} 줄기를 뺄까? (${d.why}) q brief·관제판에 다시 뜨지 않는다 · 가지·카드는 그대로 · y/N`)}`, w));
     } else if (mode === "confirm") {
       const c = this.s.confirm.card, prTag = this.s.confirm.pr ? `${prOf(this.s.confirm.pr)} 있음 · ` : "";
       rows.push(clip(`${prompt} ${p("1;33", `${prTag}${refOf(c)}를 끝으로 보낼까? 머지 아님 · 판정 ${this.s.confirm.verdict ?? "없음"} · y/N`)}`, w));
@@ -2864,7 +2901,7 @@ export class Board {
   }
   helpView(w, h) {
     const lines = [];
-    for (const mode of ["view", "write", "pr", "reserve", "dest", "destname", "palette", "command", "confirm", "help", "chief", "*"]) {
+    for (const mode of ["view", "write", "pr", "reserve", "dest", "destname", "palette", "command", "confirm", "dropstem", "help", "chief", "*"]) {
       lines.push(this.paint(1, `[${MODES[mode]}]`));
       for (const k of KEYS.filter((x) => x.mode === mode)) lines.push(`  ${pad(k.key, 8)}  ${k.label}`);
     }

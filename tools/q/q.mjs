@@ -1789,14 +1789,42 @@ const landPath = (q) => path.join(rdir(q), "land.json");
 // 머지한 가지에 남기는 기록. land.json 에서 지운 뒤에도 「이 카드들은 이미 그 PR 에 들어갔다」를 안다.
 // 같은 토픽 카드를 하나도 새로 끝내지 않았으면 다시 내보내지 않는다(빈 PR 을 열지 않는다).
 const landMergedPath = (q) => path.join(rdir(q), "land-merged.json");
+// 주인이 내보내지 않기로 한 줄기(q land --drop). 원격 가지·카드는 그대로 두고 뺀 카드 번호·까닭·보낸 이만 남긴다.
+// 뺀 뒤에 끝난 카드(번호가 기록에 없는 끝 카드)가 생기면 다시 보인다.
+const landDroppedPath = (q) => path.join(rdir(q), "land-dropped.json");
 // 줄기 가지마다 카드 목록·남은 카드·연 PR·머지한 카드 번호. q brief·관제판·q land 가 같이 쓴다.
 // 큐 파일을 다 읽는다. 끝 카드를 열 장만 보이는 ls 항목으로 세면 오래된 끝 카드를 놓치기 때문이다.
 // 제안 카드인데 결과에 PR 이 없다: 하지 않고 끝냈거나 고칠 것이 없었다. 줄기 가지에 넣은 것이 없으니 내보낼 것으로 세지 않는다.
 const idleProposal = (text) => /^## 제안[ \t]*$/m.test(text) && !blocks(text).some((b) => b.head === "결과" && PR_URL.test(b.body));
 // 줄기 PR 에 넣는 카드: 하지 않고 끝낸 제안은 뺀다.
 const stemCards = (q, stem) => stem.ids.filter((id) => !stem.idle.includes(id)).map((id) => findItem(q, id)).filter(Boolean);
+// 줄기 기록(agent-env/520). 가지마다 { blocked:{why,at}, failed:{error,at,to} } 다. 버림은 land-dropped.json 이다.
+//   blocked: 리포가 보관(archived)됐거나 원격에 그 가지가 없다. tick·q land 가 gh 로 보고 쓰고, 풀리면 지운다.
+//   failed: 마지막 내보내기(q land) 실패 문구. 다음 q brief·관제판 줄기 줄에 보인다. 내보내면 지운다.
+const stemLogPath = (q) => path.join(rdir(q), "stem-log.json");
+function stemLogSet(q, branch, patch) {
+  const all = readJson(stemLogPath(q), {}), rec = { ...(all[branch] ?? {}) };
+  for (const [k, v] of Object.entries(patch)) { if (v == null) delete rec[k]; else rec[k] = v; }
+  fs.mkdirSync(rdir(q), { recursive: true });
+  writeJson(stemLogPath(q), Object.keys(rec).length ? { ...all, [branch]: rec } : Object.fromEntries(Object.entries(all).filter(([b]) => b !== branch)));
+}
+const ARCHIVED = "리포 보관됨", NO_BRANCH = "원격 가지 없음";
+// 리포마다 보관됐는가·원격에 그 가지가 있는가. 까닭 하나(막힘)나 null(열 수 있음), 못 읽으면 undefined 다.
+// 리포 정보(repos/<리포>)는 info 로 받아 다시 묻지 않는다.
+function stemBlockOf(repos, branch, info = {}) {
+  for (const repo of repos) {
+    let r = info[repo];
+    if (!r) { try { r = JSON.parse(gh(["api", `repos/${repo}`])); } catch { return undefined; } }
+    if (r.archived) return `${ARCHIVED}${repos.length > 1 ? ` (${repo})` : ""}`;
+  }
+  for (const repo of repos) {
+    try { gh(["api", `repos/${repo}/branches/${branch}`]); }
+    catch (e) { if (/HTTP 404|Not Found/.test(String(e.stderr ?? e.message))) return `${NO_BRANCH}${repos.length > 1 ? ` (${repo})` : ""}`; return undefined; }
+  }
+  return null;
+}
 function stemsOf(q) {
-  const seen = readJson(landPath(q), {}), merged = readJson(landMergedPath(q), {});
+  const seen = readJson(landPath(q), {}), merged = readJson(landMergedPath(q), {}), dropped = readJson(landDroppedPath(q), {}), log = readJson(stemLogPath(q), {});
   const rows = STATES.flatMap((s) => files(q, s).map((f) => { const { it } = itemWithText(q, s, f); const text = fs.readFileSync(it.file, "utf8"); return { id: it.id, state: s, title: it.title, repos: reposOf(text), base: baseOf(text), topic: topicOf(text), idle: idleProposal(text), mtime: fs.statSync(it.file).mtimeMs }; }));
   const by = new Map();
   for (const it of rows.sort((a, b) => Number(a.id) - Number(b.id))) {
@@ -1807,13 +1835,19 @@ function stemsOf(q) {
   return [...by.entries()].map(([branch, cards]) => {
     const left = cards.filter((c) => c.state !== "done");
     const was = merged[branch] ?? null, fresh = cards.filter((c) => c.state === "done" && !c.idle && !(was?.ids ?? []).includes(c.id));
-    return { branch, kind: stemKind(branch), topic: cards.map((c) => c.topic).find(Boolean) ?? cards[0]?.title ?? branch,
+    const rec = log[branch] ?? {}, ready = !left.length && !seen[branch]?.url && fresh.length > 0 && STEM.test(branch);
+    // 막힌 까닭·지난 내보내기 실패. 내보낼 때가 된 줄기에만 붙인다(agent-env/520).
+    const notes = { ...(ready && rec.blocked ? { blocked: rec.blocked.why } : {}), ...(ready && rec.failed ? { failed: { error: rec.failed.error, at: rec.failed.at } } : {}) };
+    return { ...notes, branch, kind: stemKind(branch), topic: cards.map((c) => c.topic).find(Boolean) ?? cards[0]?.title ?? branch,
       count: cards.length, ids: cards.map((c) => c.id), idle: cards.filter((c) => c.idle).map((c) => c.id), left: left.map((c) => ({ id: c.id, state: c.state })),
       repos: [...new Set(cards.flatMap((c) => c.repos))], url: seen[branch]?.url ?? null, urls: landUrls(seen[branch]), fresh: fresh.map((c) => c.id),
       // 끝난 시각: 카드가 모두 끝났으면 마지막 카드 파일 시각. q2 「끝난 줄기」가 날짜로 묶는다. 안 끝났으면 null.
       ended: left.length ? null : Math.max(...cards.map((c) => c.mtime)),
       // 내보낼 수 있음: 카드가 모두 끝났고, 아직 열어 둔 PR 이 없고, 지난 머지 뒤에 새로 끝난 카드가 있다.
-      exportable: !left.length && !seen[branch]?.url && fresh.length > 0 && STEM.test(branch) };
+      // 막힌(리포 보관됨·원격 가지 없음) 줄기는 내보낼 수 없다. blocked 까닭과 함께 보인다(agent-env/520).
+      exportable: ready && !rec.blocked,
+      // 뺌: q land --drop 으로 뺐고, 그 뒤에 새로 끝난 카드가 없다. q brief·ls·관제판에 보이지 않는다.
+      dropped: Boolean(dropped[branch]) && cards.every((c) => c.state !== "done" || (dropped[branch].ids ?? []).includes(c.id)) };
   });
 }
 function stemLinesOf(q, id, body) {
@@ -1841,7 +1875,16 @@ const landUrls = (rec) => (rec?.prs?.length ? rec.prs.map((p) => p.url) : rec?.u
 // 행선지는 원격에 있는 가지여야 한다. 없는 이름은 create(--new)일 때만 기본 브랜치 머리에서 만든다. 아니면 PR 을 열지 않는다.
 // 줄기 카드가 리포 여럿을 고치면 리포마다 PR 하나를 연다. 줄기 PR 카드는 한 장이고 PR 줄이 리포 수만큼이다(dotagents/360).
 // 행선지가 어느 리포에서 어긋나면(못 읽음·없음) 어느 리포에도 PR 을 열지 않는다.
-function landOpen(q, branch, { to = null, create = false } = {}) {
+// 내보내기가 막히거나 실패하면 그 까닭을 줄기 기록(stem-log.json)에 남긴다. 다음 q brief·관제판 줄기 줄에 보인다(agent-env/520).
+// 열면 실패·막힘 기록을 지운다. 남은 카드·없는 가지처럼 줄기가 아직 내보낼 때가 아니면 남기지 않는다.
+function landOpen(q, branch, opts = {}) {
+  const r = landOpenRaw(q, branch, opts);
+  if (r.blocked) stemLogSet(q, branch, { blocked: { why: r.blocked, at: now() }, failed: null });
+  else if (r.error && r.stem) stemLogSet(q, branch, { failed: { error: r.error, at: now(), to: opts.to ?? null } });
+  else if (r.url && !r.already) stemLogSet(q, branch, { failed: null, blocked: null });
+  return r;
+}
+function landOpenRaw(q, branch, { to = null, create = false } = {}) {
   const seen = readJson(landPath(q), {});
   if (seen[branch]?.url) {
     const rf = refreshLand(q, branch);
@@ -1852,22 +1895,29 @@ function landOpen(q, branch, { to = null, create = false } = {}) {
   const left = stem.left;
   if (left.length) return { left: left.map((it) => `${it.id}(${LABEL[it.state]})`) };
   if (!stem.fresh.length) return { error: `${branch} 는 이미 머지한 카드뿐이라 새로 내보낼 것이 없다. PR 을 열지 않았다.` };
+  if (stem.dropped) return { error: `${branch} 는 뺀 줄기다(q land --drop). PR 을 열지 않았다.` };
+  const fail = (error) => ({ error, stem: true });
   const cards = stemCards(q, stem);
   const repos = stem.repos;
-  if (!repos.length) return { error: "카드에 「리포:」 줄이 없다. PR 을 열지 않았다." };
+  if (!repos.length) return fail("카드에 「리포:」 줄이 없다. PR 을 열지 않았다.");
   if (to === branch) return { error: `행선지가 줄기 가지 ${branch} 와 같다. PR 을 열지 않았다.` };
   const many = repos.length > 1, at = (repo) => (many ? ` (${repo})` : "");
   // ① 리포마다 기본 브랜치와 행선지를 확인한다. 아직 아무것도 만들지 않는다.
-  const plan = [];
+  // 리포가 보관됐거나 원격에 줄기 가지가 없으면 PR 을 열려 하지 않고 그 까닭을 남긴다(agent-env/520).
+  const plan = [], info = {};
   for (const repo of repos) {
-    let def;
-    try { def = JSON.parse(gh(["api", `repos/${repo}`])).default_branch; }
-    catch (e) { return { error: `기본 브랜치를 읽지 못했다${at(repo)}: ${why(e)}. PR 을 열지 않았다.` }; }
+    try { info[repo] = JSON.parse(gh(["api", `repos/${repo}`])); }
+    catch (e) { return fail(`기본 브랜치를 읽지 못했다${at(repo)}: ${why(e)}. PR 을 열지 않았다.`); }
+  }
+  const block = stemBlockOf(repos, branch, info);
+  if (block) return { blocked: block, error: `${branch} 는 ${block}. PR 을 열지 않았다. 빼려면 q land ${q} ${branch} --drop "${block}"` };
+  for (const repo of repos) {
+    const def = info[repo].default_branch;
     const dest = to ?? def;
     let found = true;
     if (dest !== def) {
       try { gh(["api", `repos/${repo}/git/ref/heads/${dest}`]); }
-      catch (e) { if (!/HTTP 404|Not Found/.test(String(e.stderr ?? e.message))) return { error: `행선지 ${dest} 를 확인하지 못했다${at(repo)}: ${why(e)}. PR 을 열지 않았다.` }; found = false; }
+      catch (e) { if (!/HTTP 404|Not Found/.test(String(e.stderr ?? e.message))) return fail(`행선지 ${dest} 를 확인하지 못했다${at(repo)}: ${why(e)}. PR 을 열지 않았다.`); found = false; }
       if (!found && !create) return { error: `행선지 ${dest} 가 ${repo} 원격에 없다. 새로 만들려면 --to ${dest} --new 를 준다. PR 을 열지 않았다.` };
     }
     plan.push({ repo, def, to: dest, found });
@@ -1879,7 +1929,7 @@ function landOpen(q, branch, { to = null, create = false } = {}) {
       const sha = JSON.parse(gh(["api", `repos/${p.repo}/git/ref/heads/${p.def}`])).object.sha;
       gh(["api", "-X", "POST", `repos/${p.repo}/git/refs`, "-f", `ref=refs/heads/${p.to}`, "-f", `sha=${sha}`]);
       made.push(p.repo);
-    } catch (e) { return { error: `행선지 ${p.to} 를 만들지 못했다${at(p.repo)}: ${why(e)}. PR 을 열지 않았다.` }; }
+    } catch (e) { return fail(`행선지 ${p.to} 를 만들지 못했다${at(p.repo)}: ${why(e)}. PR 을 열지 않았다.`); }
   }
   // ③ 리포마다 PR 을 연다. 같은 가지 → 행선지 PR 이 이미 열려 있으면(앞서 한 리포만 열고 멈춘 때) 그것을 쓴다.
   const prs = [];
@@ -1894,7 +1944,7 @@ function landOpen(q, branch, { to = null, create = false } = {}) {
       try { url = JSON.parse(gh(["pr", "list", "--repo", p.repo, "--head", branch, "--base", p.to, "--state", "open", "--json", "url"]))[0]?.url ?? null; } catch {}
     }
     try { url ??= gh(["pr", "create", "--repo", p.repo, "--base", p.to, "--head", branch, "--title", `${branch} 줄기를 ${p.to} 에 넣는다`, "--body", body]).trim().split("\n").pop(); }
-    catch (e) { return { error: `PR 을 열지 못했다${at(p.repo)}: ${why(e)}${prs.length ? `. 앞서 연 PR: ${prs.map((x) => x.url).join(", ")}. 다시 내보내면 그 PR 을 이어 쓴다` : ""}` }; }
+    catch (e) { return fail(`PR 을 열지 못했다${at(p.repo)}: ${why(e)}${prs.length ? `. 앞서 연 PR: ${prs.map((x) => x.url).join(", ")}. 다시 내보내면 그 PR 을 이어 쓴다` : ""}`); }
     prs.push({ repo: p.repo, url, def: p.def, to: p.to });
   }
   const one = (k) => { const v = [...new Set(prs.map((x) => x[k]))]; return v.length === 1 ? v[0] : v.join("·"); };
@@ -1903,6 +1953,15 @@ function landOpen(q, branch, { to = null, create = false } = {}) {
   writeJson(landPath(q), { ...seen, [branch]: { url: prs[0].url, ...(many ? { prs } : {}), def, to: dest, at: now() } });
   landCard(q, branch, { dest, deploy, prs }, cards);
   return { url: prs[0].url, urls: prs.map((x) => x.url), prs, def, to: dest, made: made.length > 0, cards };
+}
+// 끝난 줄기를 내보내지 않고 뺀다. 원격 가지·카드 파일·land.json 은 건드리지 않는다.
+function landDrop(q, branch, reason) {
+  const stem = stemsOf(q).find((x) => x.branch === branch);
+  if (!stem) return { error: `${q} 에 기준 브랜치가 ${branch} 인 카드가 없다.` };
+  if (stem.left.length) return { left: stem.left.map((it) => `${it.id}(${LABEL[it.state]})`) };
+  fs.mkdirSync(rdir(q), { recursive: true });
+  writeJson(landDroppedPath(q), { ...readJson(landDroppedPath(q), {}), [branch]: { ids: stem.ids, why: reason, from: FROM(), at: now() } });
+  return { ids: stem.ids };
 }
 // 관제판 행선지 고르기(x)에 보일 가지. 기본 브랜치와 release/*·staging*·develop* 원격 가지 몇 개다.
 // 가지 목록은 날짜가 없어 이름 내림차순으로 고른다(release 번호가 큰 것이 먼저다).
@@ -1962,9 +2021,10 @@ const LAND_CHECK_MS = 10 * 60e3;
 const stemCheckPath = (q) => path.join(rdir(q), "stem-check.json");
 function stemLanded(q) {
   if (!AUTO()) return {};
-  const stems = stemsOf(q).filter((st) => st.exportable);
+  // 막힌 줄기(리포 보관됨·원격 가지 없음)도 다시 본다. 풀렸으면 다시 내보낼 수 있다. 뺀 줄기는 보지 않는다(agent-env/520).
+  const stems = stemsOf(q).filter((st) => (st.exportable || st.blocked) && !st.dropped);
   if (!stems.length) return {};
-  const checked = readJson(stemCheckPath(q), {}), landed = [];
+  const checked = readJson(stemCheckPath(q), {}), landed = [], blocked = [];
   for (const st of stems) {
     if (now() - (checked[st.branch] ?? 0) < LAND_CHECK_MS) continue;
     checked[st.branch] = now();
@@ -1976,13 +2036,24 @@ function stemLanded(q) {
       if (!hit) break;
       urls.push(hit.url);
     }
-    if (!st.repos.length || urls.length < st.repos.length) continue;
+    if (!st.repos.length) continue;
+    if (urls.length < st.repos.length) {
+      // q 밖에서 머지되지 않았다. 리포가 보관됐거나 원격 가지가 없으면 내보낼 수 없다고 적는다. 못 읽으면(undefined) 그대로 둔다.
+      const cause = stemBlockOf(st.repos, st.branch);
+      if (cause === undefined || (cause ?? null) === (st.blocked ?? null)) continue;
+      stemLogSet(q, st.branch, { blocked: cause ? { why: cause, at: now() } : null });
+      if (cause) {
+        blocked.push(st.branch);
+        autoAppend({ at: now(), queue: null, id: null, title: null, did: `${q} 줄기를 내보낼 수 없음으로 기록 · ${st.branch}`, because: cause });
+      }
+      continue;
+    }
     writeJson(landMergedPath(q), { ...readJson(landMergedPath(q), {}), [st.branch]: { ids: st.ids, url: urls[0], urls, at: now(), outside: true } });
     autoAppend({ at: now(), queue: null, id: null, title: null, did: `${q} 줄기를 내보낸 것으로 기록 · ${st.branch}`, because: `q 밖에서 머지됐다: ${urls.map(prNum).join(", ")}` });
     landed.push(st.branch);
   }
   writeJson(stemCheckPath(q), checked);
-  return landed.length ? { stem_landed: landed } : {};
+  return { ...(landed.length ? { stem_landed: landed } : {}), ...(blocked.length ? { stem_blocked: blocked } : {}) };
 }
 function landSweep(q) {
   if (!AUTO()) return {};
@@ -2844,7 +2915,7 @@ function snapshot(all, { watch = false } = {}) {
         }
       }
       // 줄기 가지: 「기준 브랜치:」가 batch/·stem/ 인 카드를 가지마다 묶는다. exportable 이면 주인이 내보낼 수 있다(dotagents/100).
-      const stems = stemsOf(q);
+      const stems = stemsOf(q).filter((st) => !st.dropped);
       return { name: q, running: cur[0] ? { id: cur[0].id, since: cur[0].started } : null, workers: cur.map((w) => ({ id: w.id, since: w.started })), inbox: files(q, "inbox").length, stems, items };
     }),
   };
@@ -3030,7 +3101,7 @@ function briefOf({ read, failed, agents }, { focus = [], heads = new Map(), skip
   }
   // 내보낼 수 있는 줄기: 카드가 모두 끝났는데 줄기 PR 을 아직 열지 않은 가지다. 주인이 관제판 x 로 내보낸다(dotagents/100).
   const stems = [];
-  for (const { machine, snap } of read) for (const q of snap.queues ?? []) for (const st of q.stems ?? []) if (st.exportable) stems.push({ machine, queue: q.name, ...st });
+  for (const { machine, snap } of read) for (const q of snap.queues ?? []) for (const st of q.stems ?? []) if ((st.exportable || st.blocked) && !st.dropped) stems.push({ machine, queue: q.name, ...st });
   const ag = sortAgents(agents);
   cards.push(...ag.cards);
   const over = (c) => (c.slot === 3 && c.due && Date.parse(c.due) < t ? 0 : 1);
@@ -3102,7 +3173,11 @@ function printBrief(b) {
   out.push(`나머지 ${b.rest}개${parts.length ? ` (${parts.join(", ")})` : ""}`);
   const turns = b.worker_turn_cards.map((c) => `${c.queue}/${c.id}${c.machine !== self() ? ` · ${c.machine}` : ""}`);
   out.push(`일꾼 차례 ${b.worker_turn}개${turns.length ? ` (${turns.join(", ")})` : ""}`);
-  if (b.stems?.length) out.push(`내보낼 줄기 ${b.stems.length}개 (${b.stems.map((s) => `${s.queue}/${s.topic}${s.machine !== self() ? ` · ${s.machine}` : ""}`).join(", ")}) · 관제판 줄기 머리줄에서 x 로 내보낸다`);
+  // 막힌 줄기(리포 보관됨·원격 가지 없음)는 따로 센다. 내보내기에 실패한 줄기는 그 문구를 붙인다(agent-env/520).
+  const stemRef = (s) => `${s.queue}/${s.topic}${s.machine !== self() ? ` · ${s.machine}` : ""}`;
+  const okStems = (b.stems ?? []).filter((s) => s.exportable), stuckStems = (b.stems ?? []).filter((s) => !s.exportable && s.blocked);
+  if (okStems.length) out.push(`내보낼 줄기 ${okStems.length}개 (${okStems.map((s) => `${stemRef(s)}${s.failed ? ` · 지난 내보내기 실패: ${s.failed.error}` : ""}`).join(", ")}) · 관제판 줄기 머리줄에서 x 로 내보낸다`);
+  if (stuckStems.length) out.push(`내보낼 수 없는 줄기 ${stuckStems.length}개 (${stuckStems.map((s) => `${stemRef(s)} · ${s.blocked}`).join(", ")}) · 관제판 줄기 머리줄에서 X 로 뺀다`);
   const refs = (cs) => cs.map((c) => `${c.queue}/${c.id}${c.machine !== self() ? ` · ${c.machine}` : ""}`).join(", ");
   if (b.merge_ready) out.push(`머지 ${b.merge_ready}개 (${refs(b.merge_ready_cards)}) · 머지만 남았다 · 관제판 「머지」 무리에서 m 이나 v·r 로 예약한다`);
   if (b.reserved) out.push(`머지 예약 ${b.reserved}개 (${refs(b.reserved_cards)}) · 러너가 CI 초록 뒤 머지한다`);
@@ -3685,9 +3760,17 @@ const commands = {
   land(args) {
     ownerOnly("PR 을 열지 않는다");
     noWorker("줄기 PR 을 열거나 머지하지 않는다");
-    const f = flags(args, { merge: Array, head: Array, to: String, new: Boolean, dests: Boolean, json: Boolean });
+    const f = flags(args, { merge: Array, head: Array, to: String, new: Boolean, dests: Boolean, json: Boolean, drop: String });
     const [q, branch] = f._;
     if (!q || !branch) fail("큐와 가지를 준다. 예: q land myrepo release/agent-backend");
+    if ("drop" in f) {
+      const reason = String(f.drop ?? "").trim();
+      if (!reason) fail("--drop 뒤에 까닭을 준다. 예: q land skills stem/handover-guide --drop \"리포를 보관했다\"");
+      const r = landDrop(q, branch, reason);
+      if (r.error) fail(r.error);
+      if (r.left) fail(`${branch} 를 기준으로 한 카드 ${r.left.length}장이 아직 끝이 아니다: ${r.left.join(", ")}. 빼지 않았다.`);
+      return console.log(`${q} ${branch} 줄기를 뺐다 (카드 ${r.ids.join(", ")}) · 까닭: ${reason}\n원격 가지와 카드는 그대로다. 같은 줄기 카드가 새로 끝나면 다시 보인다.`);
+    }
     if (f.merge) {
       // 리포가 여럿인 줄기는 --merge <PR> --head <커밋> 쌍을 PR 마다 준다. 열어 둔 줄기 PR 이 여럿이면 모두 주어야 머지한다.
       const urls = f.merge, heads = f.head ?? [];
@@ -3778,6 +3861,7 @@ const commands = {
       "  q events --path                 전이 로그 파일 경로",
       "  q env <큐> [add \"한 줄\"]         큐 환경 메모(~/.queue/<큐>/ENV.md). 일꾼 시작 글에 붙는다. add 는 날짜·카드 번호를 붙이고 비밀처럼 보이는 줄은 거절한다",
       "  q land <큐> <가지> [--to <행선지> [--new]]  그 가지를 「기준 브랜치:」로 한 카드가 모두 끝이면 가지 → 행선지 PR 을 연다. 머지는 하지 않는다. 행선지가 없으면 기본 브랜치(배포)다. 원격에 없는 행선지는 --new 일 때만 기본 브랜치에서 만든다",
+      "  q land <큐> <가지> --drop \"<까닭>\"  카드가 모두 끝난 줄기를 내보내지 않고 brief·ls·관제판에서 뺀다. 원격 가지·카드는 그대로 두고 .run/land-dropped.json 에 까닭·Q_FROM 을 남긴다. 남은 카드가 있으면 거절한다. 같은 줄기 카드가 새로 끝나면 다시 보인다. 관제판은 줄기 머리줄(q watch)·「운영 반영만 남음」 줄(q2)의 X 가 y/N 뒤 이 명령을 부른다. 리포가 보관됐거나 원격에 가지가 없는 줄기는 exportable:false 와 blocked 까닭으로 보이고, 지난 내보내기 실패는 stems[].failed 로 보인다(.run/stem-log.json)",
       "  q land <큐> <가지> --dests --json  관제판 x 행선지 고르기에 보일 가지: 기본 브랜치와 release/*·staging*·develop* 가지",
       "  q land <큐> <가지> --merge <PR> --head <커밋> [--merge <PR> --head <커밋>]...  주인이 통합 시험 뒤 승인한 줄기 PR 을 그 head 로만 스쿼시 머지한다. 리포가 여럿인 줄기는 리포마다 PR 이 하나이고, 모든 PR 의 head 가 맞을 때만 모두 머지한다. 관제판은 내보낼 수 있는 줄기 머리줄에서 x 로 행선지를 고르고 q land --to 를 부른다",
       "  q tick [--json]                러너 한 번. 타이머가 1분마다 부른다. 「나에게」 결과 카드 PR 의 검사도 읽어 둔다(Q_CI=0 이면 안 읽는다)",

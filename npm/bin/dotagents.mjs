@@ -21,7 +21,9 @@ const git = (...a) => spawnSync("git", a, { encoding: "utf8", stdio: ["ignore", 
 const out = (...a) => (git(...a).stdout || "").trim();
 const semver = (t) => (/^v(\d+)\.(\d+)\.(\d+)$/.exec(t || "") || []).slice(1).map(Number);
 const newer = (a, b) => { const x = semver(a), y = semver(b); if (x.length < 3 || y.length < 3) return false; for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i]; return false; };
-const sameRepo = (a, b) => a.replace(/\.git$/, "").replace(/\/$/, "") === b.replace(/\.git$/, "").replace(/\/$/, "");
+// 같은 저장소를 https·ssh 어느 꼴로 적어도 같게 본다. git@host:o/r, ssh://git@host/o/r, https://host/o/r(.git)
+const repoKey = (u) => (u || "").trim().replace(/^git@([^:]+):/, "https://$1/").replace(/^ssh:\/\/git@/, "https://").replace(/\/$/, "").replace(/\.git$/, "").toLowerCase();
+const sameRepo = (a, b) => !!a && repoKey(a) === repoKey(b);
 
 const [cmd = "install", ...rest] = process.argv.slice(2);
 if (cmd === "--version" || cmd === "-v") { console.log(PKG.version); process.exit(0); }
@@ -40,7 +42,8 @@ if (spawnSync("git", ["--version"], { stdio: "ignore" }).status !== 0) die("git 
 
 if (fs.existsSync(path.join(DIR, ".git"))) {
   // 남의 저장소나 손댄 저장소는 건드리지 않는다.
-  const origin = out("-C", DIR, "remote", "get-url", "origin");
+  // remote get-url 은 url.<x>.insteadOf 로 바꾼 주소를 낸다. 적힌 값 그대로 읽는다.
+  const origin = out("-C", DIR, "config", "--get", "remote.origin.url");
   if (!sameRepo(origin, REPO)) die(`${DIR} 의 origin 이 ${REPO} 가 아니다. 건드리지 않는다. DOTAGENTS_DIR 로 다른 자리를 고른다`);
   if (out("-C", DIR, "rev-parse", "HEAD") !== REL.commit) {
     if (out("-C", DIR, "status", "--porcelain", "--untracked-files=all")) die(`${DIR} 에 커밋하지 않은 바뀜이 있다. 건드리지 않는다`);
