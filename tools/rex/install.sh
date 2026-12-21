@@ -42,6 +42,45 @@ mac_rex="$HOME/Library/Application Support/com.superlogical.rex/RexServer/Versio
 [ -z "$rex_bin" ] && [ -x "$mac_rex" ] && rex_bin="$mac_rex"
 if [ -n "$rex_bin" ]; then
   run "$rex_bin" config reload >/dev/null || echo "rex config reload 실패 — Rex 서버가 꺼져 있으면 다음 시작 때 읽는다" >&2
+
+  # 3b. 주소가 같은 호스트가 둘이면 rexboard 가 같은 패널을 두 줄로 센다. 호스트는 사용자 것이라 경고만 한다.
+  if [ "$DRY" = 0 ] && hosts_json="$("$rex_bin" hosts list --json 2>/dev/null)"; then
+    printf '%s' "$hosts_json" | python3 -c '
+import json, sys
+by = {}
+for e in json.load(sys.stdin).get("hosts") or []:
+    h = e.get("host") or e
+    eps = h.get("endpoints") or ([h["endpoint"]] if h.get("endpoint") else [])
+    for ep in eps:
+        by.setdefault(ep, []).append(h.get("label", "?"))
+for ep, labels in by.items():
+    if len(labels) > 1:
+        names = ", ".join(labels)
+        print(f"! rex hosts: {names} 의 주소가 {ep} 로 겹친다. rexboard 에 같은 패널이 두 줄씩 뜬다. 하나만 남긴다: rex hosts remove <이름>", file=sys.stderr)
+' || true
+  fi
+
+  # 3c. Remote Control 이 꺼져 있으면 rexboard 의 enter(창 이동)가 실패한다. 없는 세션으로 session.select 를 보내 화면은 그대로 두고 거절만 본다.
+  if [ "$DRY" = 0 ]; then
+    app_ids="$("$rex_bin" client ls --json 2>/dev/null | python3 -c '
+import json, sys
+for c in json.load(sys.stdin).get("clients") or []:
+    if (c.get("info") or {}).get("kind") == "app" and c.get("connection_state") == "connected":
+        print(c["client_id"])
+' 2>/dev/null || true)"
+    for id in $app_ids; do
+      probe="$("$rex_bin" do -C "$id" session.select session_id=session:00000000-0000-0000-0000-000000000000 2>&1 || true)"
+      if [[ "$probe" == *"not accepting actions"* ]]; then
+        echo "! Rex 앱의 Remote Control 이 꺼져 있다. rexboard 에서 enter 로 패널에 가지 못한다. Rex 설정 > General > Remote Control 을 켠다." >&2
+        break
+      fi
+    done
+  fi
+fi
+
+# 4. rexboard serve 가 옛 설정과 호스트 목록을 들고 있지 않게 끈다. 다음 rexboard 명령이 새로 띄운다.
+if command -v rexboard >/dev/null; then
+  if [ "$DRY" = 1 ]; then echo "  [dry-run] rexboard serve --stop"; else rexboard serve --stop >/dev/null 2>&1 || true; fi
 fi
 
 echo "✓ rex: $cfg_dir/{init.lua,rexboard.lua} → $HERE"

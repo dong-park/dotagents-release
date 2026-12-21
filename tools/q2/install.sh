@@ -31,6 +31,9 @@ case "$(uname)" in
       echo "q2 install: 예전 데몬 $label 을 끄고 $old.off 로 옮겼다"
     done
     "$launchctl" bootout "gui/$(id -u)/com.dotagents.q2d" 2>/dev/null || true
+    # bootout 은 데몬이 내려가기 전에 돌아온다. 그새 bootstrap 하면 「5: Input/output error」로 실패하고 데몬이 사라진다.
+    i=0
+    while "$launchctl" print "gui/$(id -u)/com.dotagents.q2d" >/dev/null 2>&1 && [ $i -lt 50 ]; do sleep 0.2; i=$((i + 1)); done
     "$launchctl" bootstrap "gui/$(id -u)" "$plist"
     "$launchctl" print "gui/$(id -u)/com.dotagents.q2d" | grep -E "state|pid" | head -3 ;;
   *) echo "q2 install: 지원하지 않는 OS: $(uname)" >&2; exit 1 ;;
