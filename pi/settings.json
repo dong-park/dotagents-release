@@ -16,7 +16,7 @@
     "anthropicExtraUsage": false
   },
   "showHardwareCursor": true,
-  "quietStartup": "header",
+  "quietStartup": true,
   "richAnswer": {
     "actions": false
   }
