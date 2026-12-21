@@ -56,6 +56,24 @@ test('two clients attach, exchange lines, detach', async () => {
   fs.rmSync(dir, { recursive: true });
 });
 
+test('q2d: 다른 q2d 가 소켓에 붙어 있으면 두 번째는 뜨지 않는다. 주인 없는 소켓 파일은 치우고 뜬다', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'q2d-one-'));
+  const sock = path.join(dir, 's.sock');
+  const a = createDaemon({ sock, onCommand: () => ({}) });
+  await a.start();
+  const b = createDaemon({ sock, onCommand: () => ({}) });
+  await assert.rejects(b.start(), /다른 q2d 가 이미 돈다/);
+  const c = client(sock); await c.ready;
+  c.send({ type: 'ping' }); await c.next(m => m.type === 'pong');
+  c.s.end();
+  await a.stop();
+  fs.writeFileSync(sock, '');
+  const d = createDaemon({ sock, onCommand: () => ({}) });
+  await d.start();
+  await d.stop();
+  fs.rmSync(dir, { recursive: true });
+});
+
 import { flatten, createFeed, wakeOf, coalesce } from './feed.mjs';
 // 가상 q ls --json 출력(가계부 앱을 만드는 myrepo 큐)이다. 610·620·640 은 주인 차례(me), 630 은 chief 물음이라 기다림, 650·660 은 끝이다.
 const SAMPLE = JSON.parse(fs.readFileSync(new URL('./testdata/qls-sample.json', import.meta.url), 'utf8'));

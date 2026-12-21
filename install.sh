@@ -673,6 +673,10 @@ if ! component_enabled q2; then
 elif ! command -v node >/dev/null 2>&1; then
   warn "q2d: node 가 PATH 에 없다 — 건너뜀"
 else
+  # 넘겨받기: 데몬이 이 저장소 코드로 도니, q tick 을 부르는 명령도 같은 코드여야 한다. 다른 곳을 가리키던 링크는 백업하고 바꾼다.
+  for p in tools/q/q tools/q2/q2 tools/q2/q2d; do
+    FORCE=1 link_dir "$CC_DIR/$p" "$HOME/.local/bin/$(basename "$p")" || warn "q2d: $p 링크 실패"
+  done
   run sh "$CC_DIR/tools/q2/install.sh" || warn "q2d 등록 실패 (see above)"
 fi
 

@@ -75,6 +75,13 @@ export function createDaemon({ sock = DEFAULT_SOCK, onCommand, onAttach } = {}) 
     server, clients, emit, broadcast,
     async start() {
       fs.mkdirSync(path.dirname(sock), { recursive: true });
+      // 다른 q2d 가 이 소켓에서 듣고 있으면 뜨지 않는다. 둘이 뜨면 q tick 을 두 번 돌린다. 주인 없는 소켓 파일만 치운다.
+      const alive = await new Promise((res) => {
+        const t = net.connect(sock);
+        t.once('connect', () => { t.destroy(); res(true); });
+        t.once('error', () => res(false));
+      });
+      if (alive) throw new Error(`다른 q2d 가 이미 돈다: ${sock}`);
       try { fs.unlinkSync(sock); } catch {}
       await new Promise((res, rej) => { server.once('error', rej); server.listen(sock, res); });
       try { fs.chmodSync(sock, 0o600); } catch {}
