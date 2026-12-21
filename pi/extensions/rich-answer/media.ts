@@ -36,7 +36,7 @@ export function youtubeIds(text: string): string[] {
   return ids;
 }
 
-const IMAGE_LINE = /^\s*!\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)\s*$/;
+const IMAGE_LINE = /^\s*!\[([^\]\n]*)\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)\s*$/;
 const LINK_LINE = /^\s*(?:[-*]\s+)?(?:\[[^\]\n]*\]\(\s*<?([^)\s>]+)>?\s*\)|<?(https?:\/\/[^\s>]+)>?)\s*$/;
 
 function local(target: string): string | null {
@@ -104,7 +104,7 @@ const IMAGE_FILE = /\.(png|jpe?g|gif|webp)$/i;
 
 function chart(alt: string, path: string, width: number, deps: MediaDeps): string | null {
   if (!deps.exists(path)) return null;
-  const caption = `${alt ? `${escape(alt)} · ` : ""}[크게 보기](${encodeURI(`file://${path}`)})`;
+  const caption = `${alt ? `${escape(alt)} · ` : ""}[크게 보기](<file://${path}>)`;
   if (width < NARROW_COLS) return IMAGE_FILE.test(path) ? block([caption]) : null;
   const img = deps.image(path, Math.min(CHART_COLS, width), CHART_ROWS);
   if (!img) return null;
@@ -149,7 +149,7 @@ export function media(markdown: string, width: number, deps: MediaDeps): string 
     }
     const im = IMAGE_LINE.exec(line);
     if (im) {
-      const path = local(im[2]);
+      const path = local(im[2] ?? im[3]);
       const drawn = path ? chart(im[1].trim(), path, width, deps) : null;
       out.push(drawn ?? line);
       continue;

@@ -39,6 +39,12 @@ test("그림 문법은 답 아래에 띄우지 않고, figures 를 켜면 뷰어
   assert.deepEqual(imageLinks(text, "/", true), ["/tmp/a.png", "/tmp/b.jpg"]);
 });
 
+test("공백이 든 경로는 <> 로 감싼 링크에서 그대로 읽는다. Rex 가 %20 을 풀지 않아서다", () => {
+  const text = "[a](</tmp/rex 시험/a.png>) [b](<file:///tmp/rex 시험/b.png>) ![c](</tmp/rex 시험/c.png>)";
+  assert.deepEqual(imageLinks(text, "/"), ["/tmp/rex 시험/a.png", "/tmp/rex 시험/b.png"]);
+  assert.deepEqual(imageLinks(text, "/", true), ["/tmp/rex 시험/a.png", "/tmp/rex 시험/b.png", "/tmp/rex 시험/c.png"]);
+});
+
 test("file:// 이미지 주소만 경로로 바꾼다. 웹 주소와 이미지가 아닌 파일은 null", () => {
   assert.equal(imageUrlPath("file:///tmp/%EA%B2%A9%EC%B0%A8.png"), "/tmp/격차.png");
   assert.equal(imageUrlPath("file:///tmp/a.pdf"), null);

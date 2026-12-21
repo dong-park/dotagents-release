@@ -47,7 +47,7 @@ const run = promisify(execFile);
 /** 마크다운 링크 `[..](주소)`와 `<file://..>` 의 주소 중 로컬 이미지 파일 경로만 고른다. 그림 문법 `![..](주소)` 는 rich-answer 가 그 자리에 그리므로 뺀다. figures 가 true 면 그림 문법도 넣는다. */
 export function imageLinks(text: string, cwd: string, figures = false): string[] {
   const targets: string[] = [];
-  for (const m of text.matchAll(/(!?)\[[^\]\n]*\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)/g)) if (figures || !m[1]) targets.push(m[2]);
+  for (const m of text.matchAll(/(!?)\[[^\]\n]*\]\(\s*(?:<([^>\n]+)>|([^)\s]+))(?:\s+"[^"]*")?\s*\)/g)) if (figures || !m[1]) targets.push(m[2] ?? m[3]);
   for (const m of text.matchAll(/<(file:\/\/[^>\s]+)>/g)) targets.push(m[1]);
   const paths: string[] = [];
   for (const target of targets) {

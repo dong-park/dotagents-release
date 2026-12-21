@@ -169,8 +169,16 @@ test("한 줄에 따로 쓴 그림을 그 자리에 그리고, 아래에 설명�
   const at = lines.findIndex((l) => l.startsWith("\u00a0`\x1b_G"));
   assert.ok(at > 0);
   assert.equal(lines[at + 1], "\u00a0  ");
-  assert.ok(out.includes("역량과 기회의 격차 · [크게 보기](file:///tmp/gap.png)"));
+  assert.ok(out.includes("역량과 기회의 격차 · [크게 보기](<file:///tmp/gap.png>)"));
   assert.ok(out.indexOf("앞 문단") < at && out.includes("뒤 문단."));
+});
+
+test("공백이 든 경로는 <> 로 감싼 그림도 그리고, 크게 보기 링크도 공백을 그대로 둔 <> 주소로 쓴다", () => {
+  for (const md of ["![격차](</tmp/rex 시험/gap.png>)", "![격차](<file:///tmp/rex 시험/gap.png>)"]) {
+    const out = media(md, 100, fakeDeps());
+    assert.ok(out.includes("\x1b_G"), md);
+    assert.ok(out.includes("[크게 보기](<file:///tmp/rex 시험/gap.png>)"), md);
+  }
 });
 
 test("그림과 설명 사이에 빈 줄 하나를 더 둔다. 비율대로 그리는 터미널에서 그림 끝이 설명을 덮지 않는다", () => {
@@ -277,7 +285,7 @@ test("60칸보다 좁은 화면에서는 그림을 보내지 않고 설명과 �
   const out = media("앞 문단.\n\n![격차](/tmp/gap.png)\n\n뒤 문단.", 47, deps);
   assert.equal(drawn, 0, "좁은 화면에서는 그림을 만들지도 않는다");
   assert.ok(!out.includes("\x1b_G"));
-  assert.ok(out.includes("격차 · [크게 보기](file:///tmp/gap.png)"), out);
+  assert.ok(out.includes("격차 · [크게 보기](<file:///tmp/gap.png>)"), out);
   assert.equal(media("![a](/tmp/gap.svg)", 47, deps), "![a](/tmp/gap.svg)", "그림 파일이 아니면 그대로 둔다");
   assert.equal(media("![a](/tmp/없는.png)", 47, deps), "![a](/tmp/없는.png)");
   const card = media("https://youtu.be/9W88uwMGuwo", 47, deps);

@@ -115,7 +115,8 @@
 
 - 백틱 안의 글자는 눌리지 않는다. URL과 파일 경로는 마크다운 링크로 쓴다.
 - URL: `[https://example.com](https://example.com)`
-- 파일: `[/tmp/a.png](file:///tmp/a.png)`. 링크 주소는 절대 경로다. 공백은 `%20`으로 쓴다.
+- 파일: `[/tmp/a.png](file:///tmp/a.png)`. 링크 주소는 절대 경로다.
+- 경로에 공백이 있으면 주소를 `<>`로 감싸고 공백을 그대로 둔다: `[a b.png](<file:///tmp/a b.png>)`. `%20`으로 바꾸지 않는다. Rex가 `%20`을 풀지 않아 파일을 못 찾는다.
 - 링크 글자는 경로를 한 글자도 바꾸지 않는다. 명령어와 코드는 지금처럼 백틱으로 쓴다.
 
 상세 절차는 `~/.claude/rules/`에 있다. 계획은 `planning.md`, 구현과 검증은 `verification.md`다.
