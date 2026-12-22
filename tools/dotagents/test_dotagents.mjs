@@ -153,6 +153,19 @@ test("모르는 명령은 2, help 는 0", () => {
   assert.match(h.stdout, /dotagents update/);
 });
 
+test("--force 는 install.sh 까지 간다. 없으면 남기고, install 을 빼고 --force 만 줘도 설치다", () => {
+  const cli = path.join(ROOT, "tools", "dotagents", "dotagents.mjs");
+  for (const args of [["install"], ["install", "--force"], ["--force"]]) {
+    const home = tmp("force");
+    const term = path.join(home, ".local", "bin", "term");
+    fs.mkdirSync(path.dirname(term), { recursive: true });
+    fs.symlinkSync("/nonexistent/term", term);
+    const r = spawnSync(process.execPath, [cli, ...args, "--yes", "--agents", "claude", "--components", "bin"], { env: env(home), encoding: "utf8" });
+    assert.equal(r.status, 0, `${args}: ${r.stdout}${r.stderr}`);
+    assert.equal(fs.readlinkSync(term), args.includes("--force") ? path.join(ROOT, "tools", "term", "term") : "/nonexistent/term", `${args}`);
+  }
+});
+
 // ── 런처: 검증한 커밋·트리만 돌린다 ─────────────────────────
 
 const PKGV = JSON.parse(fs.readFileSync(path.join(ROOT, "npm", "package.json"), "utf8")).version;

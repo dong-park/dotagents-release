@@ -190,9 +190,10 @@ export function progressLines(steps, done, tick = 0) {
   });
 }
 
-function runInstall(choice, { dryRun = false } = {}) {
+function runInstall(choice, { dryRun = false, force = false } = {}) {
   const args = [path.join(ROOT, "install.sh"), "--agents", choice.agents.join(","), "--components", choice.components.join(",")];
   if (dryRun) args.push("--dry-run");
+  if (force) args.push("--force");
   // 미리 보기는 홈에 아무것도 남기지 않는다. 기록도 임시 폴더에 쓴다.
   const logDir = dryRun ? fs.mkdtempSync(path.join(os.tmpdir(), "dotagents-dry-")) : CACHE();
   if (!dryRun) ensureDir(logDir);
@@ -306,7 +307,7 @@ async function cmdInstall(argv) {
     if (!choice) { console.log(c.dim("  그만뒀다. 바뀐 것은 없다.")); return 0; }
   }
   console.log(`\n  ${c.bold("dotagents")} ${c.dim(version())}  ${c.dim(ROOT)}\n`);
-  const res = await runInstall(choice, { dryRun: flag("--dry-run") });
+  const res = await runInstall(choice, { dryRun: flag("--dry-run"), force: flag("--force") });
   if (!flag("--dry-run")) {
     saveChoice(choice);
     const rc = setHook(choice.updateCheck);
@@ -368,8 +369,9 @@ function cmdDoctor() {
 
 const HELP = `dotagents — 에이전트 환경 설치·업데이트
 
-  dotagents install [--yes] [--agents a,b] [--components x,y] [--dry-run]
+  dotagents install [--yes] [--agents a,b] [--components x,y] [--dry-run] [--force]
       고르는 화면을 띄우고 설치한다. --yes 면 지난번 고른 대로 바로 설치한다
+      --force 면 기기에 있던 파일을 백업하고 바꾼다
   dotagents update [--no-sync]
       새 커밋을 보여 주고 받은 뒤 다시 동기화한다
   dotagents check
@@ -378,7 +380,8 @@ const HELP = `dotagents — 에이전트 환경 설치·업데이트
       설치 상태를 점검한다`;
 
 export async function main(argv) {
-  const [cmd = "install", ...rest] = argv;
+  // 명령 없이 옵션만 주면 install 이다(dotagents --force).
+  const [cmd, ...rest] = !argv.length || (argv[0].startsWith("--") && argv[0] !== "--help") ? ["install", ...argv] : argv;
   if (cmd === "install") return cmdInstall(rest);
   if (cmd === "update") return cmdUpdate(rest);
   if (cmd === "check") return cmdCheck(rest);

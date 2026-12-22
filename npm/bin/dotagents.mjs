@@ -25,7 +25,9 @@ const newer = (a, b) => { const x = semver(a), y = semver(b); if (x.length < 3 |
 const repoKey = (u) => (u || "").trim().replace(/^git@([^:]+):/, "https://$1/").replace(/^ssh:\/\/git@/, "https://").replace(/\/$/, "").replace(/\.git$/, "").toLowerCase();
 const sameRepo = (a, b) => !!a && repoKey(a) === repoKey(b);
 
-const [cmd = "install", ...rest] = process.argv.slice(2);
+const argv = process.argv.slice(2);
+// 명령 없이 옵션만 주면 install 이다(npx @dongpark/dotagents --force).
+const [cmd, ...rest] = !argv.length || (argv[0].startsWith("--") && argv[0] !== "--help" && argv[0] !== "--version") ? ["install", ...argv] : argv;
 if (cmd === "--version" || cmd === "-v") { console.log(PKG.version); process.exit(0); }
 if (!REL || REL.tag !== `v${PKG.version}`) die("이 패키지에 검증한 릴리스 기록(release.json)이 없거나 버전과 다르다. 빌드한 패키지만 쓴다");
 if (process.env.DOTAGENTS_REF) die(`DOTAGENTS_REF 는 쓸 수 없다. 이 패키지는 검증한 ${REL.tag} (${REL.commit.slice(0, 12)}) 만 돌린다. 다른 버전은 npx @dongpark/dotagents@<버전> 이다`);
