@@ -130,7 +130,8 @@ unlink_if_ours() {
 restore_backup() {
   local dst="$1" newest=""
   local b
-  for b in "$dst".pre-agent-skills-*; do
+  # skills/·extensions/ 의 백업은 옆 폴더 <폴더>-backup/ 에 있다. 예전 설치는 바로 옆에 남겼다.
+  for b in "$dst".pre-agent-skills-* "$(dirname "$dst")-backup/$(basename "$dst")".pre-agent-skills-*; do
     [ -e "$b" ] || [ -L "$b" ] || continue
     newest="$b"
   done
@@ -157,6 +158,7 @@ unlink_skills_in() {
       "$CC_DIR"/skills/*)
         run rm "$entry"
         n=$((n + 1))
+        restore_backup "$entry"
         ;;
     esac
   done

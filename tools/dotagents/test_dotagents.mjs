@@ -339,6 +339,34 @@ function tree(home) {
   return out;
 }
 
+test("--force: 밀려난 스킬과 pi 확장은 읽히는 폴더 밖에 백업하고, --restore 로 되돌린다", () => {
+  const { bare } = remote();
+  const home = tmp("force");
+  const w = (rel, text) => { fs.mkdirSync(path.dirname(path.join(home, rel)), { recursive: true }); fs.writeFileSync(path.join(home, rel), text); };
+  w(".agents/skills/worktree/SKILL.md", "old copy\n");
+  w(".claude/skills/queue/SKILL.md", "old queue\n");
+  w(".pi/agent/extensions/linked-images.ts", "// mine\n");
+  w(".pi/agent/settings.json", "{}\n");
+  const before = tree(home);
+  const dir = path.join(home, "dotagents");
+  execFileSync("git", ["clone", "-q", bare, dir]);
+  const e = env(home, { npm_config_cache: path.join(home, ".npm-cache"), CC_DIR: dir });
+  const flags = ["--agents", "claude,pi,agents", "--components", "skills,pi-config"];
+  const sh = (script, ...more) => spawnSync("bash", [path.join(dir, script), ...flags, ...more], { env: e, encoding: "utf8" });
+
+  const r = sh("install.sh", "--force");
+  assert.equal(r.status, 0, strip(r.stdout + r.stderr));
+  for (const [root, name] of [[".agents/skills", "worktree"], [".claude/skills", "queue"], [".pi/agent/extensions", "linked-images.ts"]]) {
+    assert.ok(fs.lstatSync(path.join(home, root, name)).isSymbolicLink(), `${root}/${name} 은 링크로 바뀐다`);
+    assert.deepEqual(fs.readdirSync(path.join(home, root)).filter((n) => n.includes(".pre-agent-skills-")), [], `${root} 안에 백업이 없다`);
+    assert.equal(fs.readdirSync(path.join(home, `${root}-backup`)).filter((n) => n.startsWith(`${name}.pre-agent-skills-`)).length, 1);
+  }
+
+  const u = sh("uninstall.sh", "--restore");
+  assert.equal(u.status, 0, strip(u.stdout + u.stderr));
+  assert.deepEqual(tree(home), before, "되돌린 뒤 홈이 처음과 같다");
+});
+
 test("이미 세팅된 홈: Claude 스킬 폴더를 통째로 바꾸지 않고, 겹치는 것은 남기며, --restore 로 처음과 똑같이 돌아간다", () => {
   const { bare } = remote();
   const home = tmp("safe");

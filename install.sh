@@ -388,6 +388,26 @@ preserve() {
 
 # --- link helpers -------------------------------------------------------------
 
+# 백업이 갈 자리. 에이전트는 skills/·extensions/ 안의 폴더를 이름과 상관없이 모두 읽는다.
+# 그래서 그 안의 것은 옆 폴더 <폴더>-backup/ 으로 뺀다. uninstall.sh 의 restore_backup 이 같은 자리를 본다.
+backup_path() {
+  local dir name
+  dir="$(dirname "$1")"; name="$(basename "$1").pre-agent-skills-$(date +%Y%m%d-%H%M%S)"
+  case "$(basename "$dir")" in
+    skills|extensions) echo "$dir-backup/$name" ;;
+    *) echo "$dir/$name" ;;
+  esac
+}
+
+back_up() {
+  local backup
+  backup="$(backup_path "$1")"
+  info "backing up $1 → $backup"
+  note_created "$(dirname "$backup")"
+  run mkdir -p "$(dirname "$backup")"
+  run mv "$1" "$backup"
+}
+
 # Whole-directory symlink (Claude-style roots that we own entirely).
 link_dir() {
   local src="$1" dst="$2"
@@ -401,9 +421,7 @@ link_dir() {
       preserve "$dst 이(가) 이미 있다"
       return 0
     fi
-    local backup="${dst}.pre-agent-skills-$(date +%Y%m%d-%H%M%S)"
-    info "backing up $dst → $backup"
-    run mv "$dst" "$backup"
+    back_up "$dst"
   fi
   note_created "$(dirname "$dst")"
   run mkdir -p "$(dirname "$dst")"
@@ -472,8 +490,7 @@ link_skills_into() {
       fi
     elif [ -e "$dst" ]; then
       if [ "$FORCE" = 1 ]; then
-        local backup="${dst}.pre-agent-skills-$(date +%Y%m%d-%H%M%S)"
-        run mv "$dst" "$backup"
+        back_up "$dst"
       else
         preserve "$label: $dst 이(가) 이미 있다 (링크 아님)"
         skipped=$((skipped + 1))
@@ -584,7 +601,7 @@ else
   else
     info "pi instructions: skipped (not in --components)"
   fi
-  # 기기에 있던 파일은 <이름>.pre-agent-skills-<시각> 으로 옮긴다. 패키지는 pi가 다음 시작 때 설치한다.
+  # 기기에 있던 파일은 <이름>.pre-agent-skills-<시각> 으로 옮긴다(자리는 backup_path). 패키지는 pi가 다음 시작 때 설치한다.
   if component_enabled pi-config; then
     for p in $PI_LINKS; do
       link_dir "$CC_DIR/pi/$p" "$PI_DIR/$p" || warn "pi: $p 링크 실패"

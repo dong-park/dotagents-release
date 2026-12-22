@@ -29,7 +29,7 @@ npm 없이 하려면 `curl -fsSL https://raw.githubusercontent.com/dong-park/dot
 
 - 같은 자리에 파일·폴더·다른 링크가 있으면 **남기고 건너뛴다.** 끝에 건너뛴 수를 알린다
 - Claude 스킬 폴더(`~/.claude/skills`)는 통째로 바꾸지 않는다. 스킬마다 링크를 건다
-- 바꾸고 싶으면 `--force`를 준다. 그때도 지우지 않고 `<이름>.pre-agent-skills-<시각>`으로 옮겨 둔다
+- 바꾸고 싶으면 `--force`를 준다. 그때도 지우지 않고 `<이름>.pre-agent-skills-<시각>`으로 옮겨 둔다. `skills/`와 `extensions/` 안의 것은 에이전트가 백업까지 읽지 않게 `skills-backup/`, `extensions-backup/`으로 뺀다
 - 미리 보기: `dotagents install --dry-run`. 홈에 아무것도 쓰지 않는다
 - `~/.pi/agent/settings.json`은 공통값을 합친다. 합치기 전 사본을 `settings.json.pre-dotagents`로 남긴다
 - `~/.claude/CLAUDE.md`에는 `@dotagents-global.md` 한 줄만 더한다
