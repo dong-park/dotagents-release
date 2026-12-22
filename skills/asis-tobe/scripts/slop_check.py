@@ -23,16 +23,21 @@ PROMPT = """{what}이다. 보는 사람에게 보여 주기 전에 검사한다.
 마지막 줄에는 이 형식으로만 쓴다: 판정: 슬롭 또는 판정: 통과"""
 
 
-def ask(image, what):
+def ask(image, prompt, model=MODEL):
     try:
         r = subprocess.run(
             ["pi", "-p", "--no-session", "--no-skills", "--no-context-files", "--no-tools",
-             "--model", MODEL, "@" + image, PROMPT.format(what=what)],
+             "--model", model, "@" + image, prompt],
             stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=180)
     except (OSError, subprocess.TimeoutExpired) as e:
-        return None, str(e)
-    v = re.findall(r"판정:[\s*]*(슬롭|통과)", r.stdout)
-    return (v[-1], r.stdout) if v else (None, r.stderr.strip()[-300:])
+        return "", str(e)
+    return r.stdout.strip(), r.stderr.strip()[-300:]
+
+
+def judge(image, what):
+    out, err = ask(image, PROMPT.format(what=what))
+    v = re.findall(r"판정:[\s*]*(슬롭|통과)", out)
+    return (v[-1], out) if v else (None, err)
 
 
 def main():
@@ -40,7 +45,7 @@ def main():
         sys.exit(__doc__)
     image = os.path.abspath(sys.argv[1])
     with ThreadPoolExecutor(3) as ex:
-        runs = list(ex.map(lambda _: ask(image, sys.argv[2]), range(3)))
+        runs = list(ex.map(lambda _: judge(image, sys.argv[2]), range(3)))
     ok = [r for r in runs if r[0]]
     if len(ok) < 2:
         print(f"검사 못 함 · {MODEL} · {runs[0][1]}", file=sys.stderr)
