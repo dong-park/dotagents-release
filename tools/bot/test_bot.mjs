@@ -926,6 +926,51 @@ esac
   assert.match(sends().at(-1), /^send t1 \[귓속말 #1\] 주인: 하나 .* --enter$/);
 });
 
+test("러너 귓속말: --from runner 는 봇 창(하나뿐인 대화)에 줄을 넣지 않고 조용한 쓰레드로 간다. 주인 귓속말은 그대로 창에 보인다", () => {
+  const w = world();
+  const c = w.run(["new", "chief", "--name", "chief"]).trim();
+  fs.writeFileSync(path.join(c, "SOUL.md"), "# SOUL\n\n## 역할\n주인 세션\n");
+  w.run(["new", "cc", "--name", "클로드 봇", "--agent", "claude"]);
+  // term 가짜: chief 창은 t1 에서 쉼다. quiet 파일이 있으면 조용한 쓰레드 t9 가 그 상태로 살아 있다.
+  const calls = path.join(w.home, "calls"), quiet = path.join(w.home, "quiet");
+  fs.writeFileSync(path.join(w.home, "term-stub"), `#!/bin/sh
+echo "$@" >> ${calls}
+q=$(cat ${quiet} 2>/dev/null)
+case "$1" in
+  ls) if [ -n "$q" ]; then echo '{"terminals":[{"address":"t1","state":"live","cwd":"${c}","pid":1},{"address":"t9","state":"live","cwd":"/x","pid":9,"labels":{"bot.thread":"chief","bot.quiet":"chief"}}]}'; else echo '{"terminals":[{"address":"t1","state":"live","cwd":"${c}","pid":1}]}'; fi ;;
+  get) if [ "$2" = t9 ]; then echo "{\\"pid\\":9,\\"status\\":{\\"status\\":\\"$q\\"}}"; else echo '{"pid":1,"status":{"status":"idle"}}'; fi ;;
+  run) echo '{"address":"t9"}' ;;
+esac
+`, { mode: 0o755 });
+  fs.writeFileSync(calls, "");
+  const lines = () => fs.readFileSync(calls, "utf8").split("\n").filter((l) => /^(send|run) /.test(l));
+  const dm = (args) => JSON.parse(w.run(["dm", ...args, "--json"]));
+
+  // 쓰레드가 없으면 chief 의 SOUL·지침과 BOT_ID 로 따로 띄운다. 창 t1 에는 아무것도 넣지 않는다.
+  const e1 = dm(["chief", "--from", "runner", "a/010 결과를 판정한다."]);
+  assert.deepEqual([e1.from, e1.quiet, e1.sent, e1.hop], ["runner", true, true, 0]);
+  assert.equal(lines().length, 1);
+  const run = lines()[0];
+  assert.match(run, /^run --no-parent --name bot-chief-quiet --cwd \S+ --label bot\.thread=chief --label bot\.quiet=chief /);
+  assert.match(run, /env BOT_ID=chief pi .*--session-dir \S+\/chief\/\.bot\/quiet\/sessions --append-system-prompt \S+\/chief\/\.bot\/quiet\/preamble\.md \[귓속말 #1\] 러너: a\/010 결과를 판정한다\. \(러너가 맡긴 일이다\. 답하지 않고 일만 한다\)$/);
+  assert.doesNotMatch(run, /--session (?!-dir)/, "봇의 대화를 잇지 않는다");
+  assert.match(fs.readFileSync(path.join(c, ".bot", "quiet", "preamble.md"), "utf8"), /주인 세션/);
+  assert.ok(!lines().some((l) => /^send t1 /.test(l)), "chief 창에 줄이 들어가지 않는다");
+  // 쓰레드가 쉼면 그 쓰레드에 넣는다. 일하는 중이면 미루고, 그동안 주인 귓속말은 앞지르지 막지 않고 창으로 간다.
+  fs.writeFileSync(quiet, "working"); fs.writeFileSync(calls, "");
+  assert.equal(dm(["chief", "--from", "runner", "둘"]).waiting, true);
+  assert.equal(dm(["chief", "--from", "me", "a/020 카드를 맡는다"]).sent, true);
+  assert.deepEqual(lines(), ['send t1 [귓속말 #3] 주인: a/020 카드를 맡는다 (답은 `bot dm me "…"` 로 한다) --enter'], "주인이 넘기는 귓속말은 그대로 창에 보인다");
+  fs.writeFileSync(quiet, "idle"); fs.writeFileSync(calls, "");
+  assert.deepEqual(JSON.parse(w.run(["dm", "flush", "--json"])), { sent: 1, left: 0 });
+  assert.deepEqual(lines(), ["send t9 [귓속말 #2] 러너: 둘 (러너가 맡긴 일이다. 답하지 않고 일만 한다) --enter"]);
+  // 기록의 보낸 이는 러너다. 봇은 러너 이름을 쓰지 못한다. pi 가 아닌 봇은 조용한 쓰레드를 못 띄운다.
+  assert.deepEqual(JSON.parse(w.run(["dm", "log", "chief", "--json"])).log.map((e) => [e.n, e.from_name]), [[1, "러너"], [2, "러너"], [3, "주인"]]);
+  assert.match(w.bad(["dm", "chief", "--from", "runner", "x"], c).stderr, /러너 이름/);
+  assert.match(w.bad(["dm", "cc", "--from", "runner", "x"]).stderr, /pi 봇만/);
+  assert.match(w.bad(["dm", "chief", "--from", "bob", "x"]).stderr, /me 나 runner/);
+});
+
 test("hop: 보낸 봇이 자기 대화에서 주인 말을 들었으면 다시 센다. 멈춘 귓속말은 주인만 푼다", () => {
   const w = world();
   const sw = w.run(["new", "swings", "--name", "스윙스"]).trim(), is = w.run(["new", "issue", "--name", "1호기"]).trim();

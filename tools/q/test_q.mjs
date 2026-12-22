@@ -6913,7 +6913,7 @@ test("크루즈 ⑧ 러너가 확인함을 쓰지 못한 결과는 결과마다 
   assert.deepEqual(out.cruise_chief, ["010"]);
   const dms = calls().filter((a) => a[0] === "dm" && a[1] === "chief");
   assert.equal(dms.length, 1);
-  assert.deepEqual(dms[0].slice(0, 5), ["dm", "chief", "--from", "me", "--json"]);
+  assert.deepEqual(dms[0].slice(0, 5), ["dm", "chief", "--from", "runner", "--json"], "러너 이름으로 보낸다. bot 이 chief 창이 아닌 조용한 쓰레드로 전한다");
   assert.match(dms[0][5], /^a\/010 결과를 판정한다\./);
   assert.ok(calls().some((a) => a.join(" ") === "dm flush"), "tick 마다 미뤄 둔 귓속말을 전한다");
   assert.match(w.q(["brief"]), /a\/010 일 010 · chief 봇에 판정 맡김/);
@@ -6937,6 +6937,60 @@ test("크루즈 ⑧ 러너가 확인함을 쓰지 못한 결과는 결과마다 
   x.note("판정: 확인해도 됨\n- 완료 조건 1개 중 1개 근거 있음 · 화면 확인");
   assert.equal(x.tick().cruise_chief, undefined);
   assert.ok(!fs.existsSync(xb.botLog));
+});
+
+// 완료 조건 줄에 「 · 증거」가 없는 결과. 결과 검사는 지나지만 러너가 확인함을 쓰지 못한다.
+const NOPROOF = (cap) => ["됐다", "못 한 것 없음", `PR: ${URL35}`, `시험: ${cap}`, "완료 조건:", "- [x] 된다"].join("\n");
+
+test("크루즈 ⑧-2 chief 판정 맡김은 카드·결과·PR head 마다 한 번이다. tick 3번에 1번, 러너 기록을 잃어도 다시 보내지 않는다", () => {
+  // 결과 검사는 지나지만 완료 조건에 증거가 없어 확인함을 자동으로 쓰지 못하는 PR 카드. 시험 출력 이름에 head 두 개가 다 든다.
+  const w = cruiseSetup(BATCH35(), { base: null });
+  w.env.Q_CHIEF = "1";
+  const { home, calls } = fakeBot(w);
+  fs.mkdirSync(home, { recursive: true });
+  const sent = () => calls().filter((a) => a[0] === "dm" && a[1] === "chief").length;
+  w.result(NOPROOF(w.capture(`010-test-q-${CH7}-fed9876.txt`)));
+  w.note("판정: 확인해도 됨\n- 완료 조건 1개 중 1개 근거 있음 · 시험 통과");
+  for (let i = 0; i < 3; i++) w.tick();
+  assert.equal(sent(), 1, "tick 3번에 한 번만 보낸다");
+  assert.deepEqual(w.rec().chief_dm.map((a) => a.head), [CRUISE_HEAD], "보낸 결과·head 를 적는다");
+  // 다른 기록이 cruise 칸을 덮어도 같은 결과·head 로는 다시 보내지 않는다.
+  const rp = path.join(w.env.Q_HOME, "a", ".run", "010.json");
+  const { cruise: _drop, ...rest } = w.rec();
+  fs.writeFileSync(rp, JSON.stringify(rest));
+  w.tick();
+  assert.equal(sent(), 1, "cruise 기록을 잃어도 다시 보내지 않는다");
+  // 같은 결과라도 PR head 가 바뀌면 그 head 로 한 번 더 맡긴다.
+  w.set(URL35, { headRefOid: "fed9876543210" });
+  w.tick(); w.tick();
+  assert.equal(sent(), 2);
+});
+
+test("크루즈 ⑧-3 나에게에 없는 카드와 그 결과·head 에 q check 기록이 있는 카드는 chief 봇에 맡기지 않는다", () => {
+  const make = () => {
+    const w = cruiseSetup(BATCH35(), { base: null });
+    w.env.Q_CHIEF = "1";
+    const b = fakeBot(w);
+    fs.mkdirSync(b.home, { recursive: true });
+    w.result(NOPROOF(w.capture(`010-test-q-${CH7}.txt`)));
+    w.note("판정: 확인해도 됨\n- 완료 조건 1개 중 1개 근거 있음 · 시험 통과");
+    return { w, sent: () => (fs.existsSync(b.botLog) ? b.calls() : []).filter((a) => a[0] === "dm" && a[1] === "chief").length };
+  };
+  // 끝으로 간 카드.
+  const d = make();
+  d.w.q(["ok", "a/010"]);
+  for (let i = 0; i < 3; i++) d.w.tick();
+  assert.equal(d.sent(), 0, "끝 카드");
+  // 이 결과에 판정이 이미 있다.
+  const c = make();
+  c.w.q(["check", "a/010", "미검증", "head 시험 출력이 없다"]);
+  for (let i = 0; i < 3; i++) c.w.tick();
+  assert.equal(c.sent(), 0, "같은 결과에 check 기록");
+  // 결과는 새로 냈지만 같은 PR head 에 판정이 이미 있다.
+  c.w.q(["done"], `${NOPROOF(path.join(c.w.dir, "captures", `010-test-q-${CH7}.txt`))}\n- [x] 또 됐다`, { Q_QUEUE: "a", Q_ITEM: "010" });
+  c.w.note("판정: 확인해도 됨\n- 완료 조건 1개 중 1개 근거 있음 · 시험 통과");
+  for (let i = 0; i < 3; i++) c.w.tick();
+  assert.equal(c.sent(), 0, "같은 head 에 check 기록");
 });
 
 test("크루즈 ⑤ Q_CRUISE=0 이면 지금과 같다: 확인함·머지·질문을 러너가 하지 않는다", () => {

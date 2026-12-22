@@ -791,7 +791,7 @@ function ownerSpokeSince(id, at) {
 // from 이 보내는 말의 횟수. prev 는 이 말이 이어 받는 앞 말이다. 주인의 말은 0, 주인 말 바로 뒤의 봇 말은 1 이다.
 // 보낸 봇이 prev 뒤에 자기 대화에서 주인 말을 들었으면 주인 말 바로 뒤처럼 1 부터 다시 센다.
 // 보드(bot board tick)가 보낸 알림도 사슬의 시작이다.
-const hopAfter = (from, prev) => (from === "me" || from === "board" ? 0 : !prev || ownerSpokeSince(from, prev.at) ? 1 : (prev.hop ?? 0) + 1);
+const hopAfter = (from, prev) => (from === "me" || from === "board" || from === "runner" ? 0 : !prev || ownerSpokeSince(from, prev.at) ? 1 : (prev.hop ?? 0) + 1);
 
 // ── 방 ───────────────────────────────────────────────────────────────────
 // 방은 봇 여럿과 나누는 대화 하나다. 폴더 하나에 room.json(이름, 멤버)과 log.jsonl(한 줄에 말 하나)이 있다.
@@ -809,8 +809,8 @@ function loadRoom(id) {
 }
 const roomLog = (room) => jsonLines(path.join(room.dir, "log.jsonl"));
 const roomQueue = (room) => { try { return JSON.parse(fs.readFileSync(path.join(room.dir, "queue.json"), "utf8")); } catch { return []; } };
-// 「board」는 bot board tick 이 보내는 알림의 보낸 이다. 주인이 아니다.
-const nameOf = (id) => (id === "me" ? "주인" : id === "board" ? "보드" : fs.existsSync(path.join(homeOf(id), "bot.json")) ? load(id).name : id);
+// 「board」는 bot board tick 이 보내는 알림의 보낸 이다. 주인이 아니다. 「runner」는 q 러너다. 주인이 아니다.
+const nameOf = (id) => (id === "me" ? "주인" : id === "board" ? "보드" : id === "runner" ? "러너" : fs.existsSync(path.join(homeOf(id), "bot.json")) ? load(id).name : id);
 // 터미널은 tools/term(Rex 블록)으로 다룬다. BOT_TERM 이 있으면 그것을, 없으면 이 리포의 tools/term/term, 그다음 PATH 의 term 을 부른다.
 const TERM_IN_REPO = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "term", "term");
 const termBin = () => process.env.BOT_TERM || (fs.existsSync(TERM_IN_REPO) ? TERM_IN_REPO : "term");
@@ -839,6 +839,36 @@ function tell(bot, line) {
     if (!c.terminal) return !wake(bot, line).task;
     if (!resting(agentState(bot, c))) return false;
     termSend(c.terminal, line);
+    return true;
+  });
+}
+
+// 조용한 쓰레드: 러너가 보낸 일을 봇의 하나뿐인 대화가 아닌 따로 띄운 대화에서 받는다. 주인이 보는 봇 창에 줄이 들어가지 않는다.
+// 라벨 bot.thread=<id>·bot.quiet=<id> 를 단 터미널 하나다. 기록은 .bot/quiet/sessions 에 따로 쌓여 봇의 대화(conversation)로 잡히지 않는다.
+// 같은 봇의 SOUL·지침(preamble)과 BOT_ID 로 띄운다. 기록 폴더를 따로 주는 pi 봇만 된다. 넣었으면 true, 쓰레드가 일하거나 막 뜨는 중이면 false 다.
+const quietDir = (bot) => path.join(bot.home, ".bot", "quiet");
+function quietTell(bot, line) {
+  if (bot.agent !== "pi") fail(`조용한 귓속말은 pi 봇만 받는다: ${bot.id}`);
+  return locked(bot.home, () => {
+    const t = termLs().find((x) => x.state === "live" && x.labels?.["bot.quiet"] === bot.id);
+    const mark = path.join(quietDir(bot), "starting");
+    if (t) {
+      const state = stateOf(termGet(t.address));
+      if (state ? !resting(state) : Date.now() - Number(readOr(mark, "0")) < STARTING_MS) return false;
+      termSend(t.address, line);
+      return true;
+    }
+    fs.mkdirSync(path.join(quietDir(bot), "sessions"), { recursive: true });
+    const preamble = path.join(quietDir(bot), "preamble.md");
+    sync(bot);
+    fs.writeFileSync(preamble, preambleText(bot));
+    // 봇 집에서 띄우면 봇의 터미널(terminalsIn)로 잡힌다. workdir 이 없으면 조용한 폴더에서 띄운다.
+    const cwd = workDir(bot) === bot.home ? quietDir(bot) : workDir(bot);
+    const argv = AGENTS.pi.argv({ preamble, model: modelOf(bot) ?? undefined, thinking: thinkingOf(bot) ?? undefined, session: null, sessionDir: path.join(quietDir(bot), "sessions") });
+    const env = process.env.BOT_ROOT ? ["--env", `BOT_ROOT=${process.env.BOT_ROOT}`] : [];
+    termPlain(["run", "--no-parent", "--name", `bot-${bot.id}-quiet`, "--cwd", cwd, "--label", `bot.thread=${bot.id}`, "--label", `bot.quiet=${bot.id}`, ...env, "--json", "--",
+      process.env.SHELL || "/bin/sh", "-lic", 'exec "$@"', "sh", "env", `BOT_ID=${bot.id}`, ...argv, line]);
+    fs.writeFileSync(mark, String(Date.now()));
     return true;
   });
 }
@@ -1029,9 +1059,13 @@ function deliverDm(entry) {
   if (entry.to === "me") return true;
   const text = entry.text.length > 1200 ? `${entry.text.slice(0, 1200)}… (전체: bot dm log ${entry.from})` : entry.text;
   const card = entry.card ? ` --card ${entry.card}` : "";
-  const reply = entry.from === "board" ? "(보드가 보낸 알림이다. 답하지 않는다)" : `(답은 \`bot dm ${entry.from}${card} "…"\` 로 한다)`;
-  return tell(load(entry.to), `[귓속말 #${entry.n}] ${nameOf(entry.from)}: ${text.replace(/\s*\n\s*/g, " ⏎ ")} ${reply}`);
+  const reply = entry.from === "board" ? "(보드가 보낸 알림이다. 답하지 않는다)"
+    : entry.from === "runner" ? "(러너가 맡긴 일이다. 답하지 않고 일만 한다)" : `(답은 \`bot dm ${entry.from}${card} "…"\` 로 한다)`;
+  const line = `[귓속말 #${entry.n}] ${nameOf(entry.from)}: ${text.replace(/\s*\n\s*/g, " ⏎ ")} ${reply}`;
+  return entry.quiet ? quietTell(load(entry.to), line) : tell(load(entry.to), line);
 }
+// 같은 길로 가는 말끼리 줄을 선다. 조용한 귓속말과 봇 대화로 가는 귓속말은 서로 기다리지 않는다.
+const laneOf = (e) => (e ? `${e.to}${e.quiet ? "#quiet" : ""}` : null);
 
 // 귓속말 하나를 적고 전한다. 명령(bot dm), 보드 알림, 배차가 같이 쓴다.
 // card: 카드 item id. 횟수는 (보낸 이, 받는 이, 카드) 단위로 센다. 카드가 없으면 보낸 봇이 마지막으로 받은 말에서 잇는다.
@@ -1042,13 +1076,13 @@ function sendDm({ from, to, text, card = null, fresh = false }) {
     const log = dmLog();
     const prev = card ? log.findLast((e) => e.card === card && e.from === to && e.to === from) : log.findLast((e) => e.to === from && !e.card);
     const hop = to === "me" || fresh ? 0 : hopAfter(from, prev);
-    const e = { n: log.length + 1, at: Date.now(), from, to, text, hop, ...(card ? { card } : {}), ...(hop > HOP_LIMIT ? { held: true } : {}) };
+    const e = { n: log.length + 1, at: Date.now(), from, to, text, hop, ...(card ? { card } : {}), ...(from === "runner" ? { quiet: true } : {}), ...(hop > HOP_LIMIT ? { held: true } : {}) };
     fs.appendFileSync(path.join(DMS(), "log.jsonl"), JSON.stringify(e) + "\n");
     return e;
   });
   // 앞에 못 전한 말이 있으면 그 뒤에 줄을 선다.
   let sent = false;
-  if (!entry.held && !dmQueue().some((n) => dmLog()[n - 1]?.to === to)) try { sent = deliverDm(entry); } catch { /* term 을 못 불렀거나 봇을 못 켰다. 나중에 다시 전한다 */ }
+  if (!entry.held && !dmQueue().some((n) => laneOf(dmLog()[n - 1]) === laneOf(entry))) try { sent = deliverDm(entry); } catch { /* term 을 못 불렀거나 봇을 못 켰다. 나중에 다시 전한다 */ }
   const waiting = !entry.held && !sent;
   if (waiting) locked(DMS(), () => fs.writeFileSync(path.join(DMS(), "queue.json"), JSON.stringify([...dmQueue(), entry.n])));
   return { ...entry, sent, waiting };
@@ -1064,7 +1098,7 @@ function flushDms() {
       const entry = log[n - 1];
       let ok = !entry; // 없는 말은 버린다
       // 같은 봇에게 앞 말이 남아 있으면 뒤 말은 기다린다. 순서가 뒤섞이지 않는다.
-      if (entry && !keep.some((k) => log[k - 1]?.to === entry.to)) try { ok = deliverDm(entry); } catch { ok = false; }
+      if (entry && !keep.some((k) => laneOf(log[k - 1]) === laneOf(entry))) try { ok = deliverDm(entry); } catch { ok = false; }
       ok ? sent++ : keep.push(n);
     }
     fs.writeFileSync(path.join(DMS(), "queue.json"), JSON.stringify(keep));
@@ -1073,15 +1107,18 @@ function flushDms() {
 }
 
 const dmCommands = {
-  // bot dm <받는 id> [--from me] "<말>"   봇의 대화나 폴더에서 부르면 그 봇의 말이다. 주인은 --from me 를 준다.
+  // bot dm <받는 id> [--from me|runner] "<말>"   봇의 대화나 폴더에서 부르면 그 봇의 말이다. 주인은 --from me 를 준다.
+  // q 러너는 --from runner 를 준다. 러너의 말은 봇 대화가 아니라 조용한 쓰레드(quietTell)로 간다.
   send(args) {
     const to = args.shift();
     const f = flags(args, { from: String, card: String, json: Boolean });
     const text = f._.join(" ").trim();
     const me = callerOrEnv();
     if (f.card !== undefined && !/^[\w-]+$/.test(f.card)) fail(`--card 는 보드 카드의 item id 다. 받은 것: ${f.card}`);
-    if (f.from !== undefined && f.from !== "me") fail("--from 은 me 만 받는다. 봇은 자기 대화나 자기 폴더에서 부른다.");
+    if (f.from !== undefined && f.from !== "me" && f.from !== "runner") fail("--from 은 me 나 runner 만 받는다. 봇은 자기 대화나 자기 폴더에서 부른다.");
     if (f.from === "me" && me) fail("봇은 주인 이름으로 귓속말하지 못한다.");
+    if (f.from === "runner" && me) fail("봇은 러너 이름으로 귓속말하지 못한다.");
+    if (f.from === "runner" && to !== "me" && isBot(to) && load(to).agent !== "pi") fail(`러너의 귓속말은 조용한 쓰레드로 간다. pi 봇만 받는다: ${to}`);
     if (me && !isBot(me)) fail(`봇이 없다: ${me}`);
     const from = f.from ?? me ?? fail("누가 보내는지 모른다. 봇은 자기 대화에서 부르고, 주인은 --from me 를 준다.");
     if (to === "board") fail("보드에는 귓속말하지 않는다. 보드 알림에는 답하지 않는다.");
@@ -1120,7 +1157,7 @@ const dmCommands = {
       return log[n - 1];
     });
     let sent = false;
-    if (!dmQueue().some((k) => dmLog()[k - 1]?.to === entry.to)) try { sent = deliverDm(entry); } catch { /* 나중에 다시 전한다 */ }
+    if (!dmQueue().some((k) => laneOf(dmLog()[k - 1]) === laneOf(entry))) try { sent = deliverDm(entry); } catch { /* 나중에 다시 전한다 */ }
     if (!sent) locked(DMS(), () => fs.writeFileSync(path.join(DMS(), "queue.json"), JSON.stringify([...dmQueue(), entry.n])));
     console.log(sent ? `#${n} 을 ${nameOf(entry.to)}에게 전했다.` : `#${n} 을 풀었다. ${nameOf(entry.to)}이 한가해지면 전한다.`);
   },
@@ -2572,6 +2609,7 @@ const commands = {
       "  bot room say <방 id> [--from me] \"<말>\"      방에 말한다. @이름 으로 부른 봇에게만 전한다",
       "  bot room read <방 id> [--json]  ·  bot room list [--json]  ·  bot room flush",
       "  bot dm <id> [--from me] [--card <item>] \"<말>\"  ·  bot dm log <id> [--json]  ·  bot dm flush   방 없이 봇 하나에게 귓속말한다",
+      "  bot dm <id> --from runner \"<말>\"   q 러너가 보낸다. 봇 창에 줄을 넣지 않고 봇의 조용한 쓰레드(라벨 bot.quiet=<id>)가 받는다. pi 봇만",
       "  bot dm release <번호>                 봇끼리 너무 오래 주고받아 멈춘 귓속말을 전한다. 주인만 한다",
       "  bot reload [<id>] [--now]            켜져 있는 봇에 바뀐 SOUL·기억·설정을 넣는다. 일하는 중이면 끝난 뒤에 한다",
       "  bot board tick [--json]              담당이 「봇」인 카드에 일꾼을 동시에 2개까지 띄운다. 턴만 마친 일꾼에게는 「계속하라」를 1번 보낸다. 완료·차단 카드의 끝난 쓰레드는 끈다. 종합 이슈에 「봇」이면 하위를 순서대로 하나씩 맡긴다. 메인 보스가 있으면 알릴 것을 귓속말한다 (5분 타이머)",
