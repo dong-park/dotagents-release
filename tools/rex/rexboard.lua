@@ -29,6 +29,8 @@ local BOUNDS = { 0.08, 0.08, 0.84, 0.84 } -- x, y, width, height: a share of the
 -- Each variant is the flags `rexboard board --once` opens with (docs/tui.md, Popup). A flag wins for
 -- that run and is not saved. Add one here, then bind it below with { variant = "name" }.
 local VARIANTS = {
+  -- dotagents: 워커 세션(delegates, q-workers)을 가린다. 보드에서 f+ 를 누르면 전부 보인다.
+  main = { "--keep", "session=main" },
   all = {},
   marked = { "--status", "marked" }, -- favorites (*) and rows a [[mark]] rule marks
   sessions = { "--view", "session" },
@@ -73,7 +75,7 @@ rex.action{
   title = "rexboard popup",
   args = { variant = "string?" },
   run = function(ctx, args)
-    local flags = VARIANTS[args.variant or "all"]
+    local flags = VARIANTS[args.variant or "main"]
     if flags == nil then
       error("rexboard: no variant named " .. tostring(args.variant), 0)
     end
