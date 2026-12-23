@@ -71,23 +71,40 @@ class RexInstallTest(unittest.TestCase):
     def app(self, cid, state="connected"):
         return {"client_id": cid, "info": {"kind": "app", "name": "Rex"}, "connection_state": state}
 
+    def run_check(self):
+        r = subprocess.run(["bash", str(ROOT / "tools/rex/install.sh"), "--check-remote"], env=self.env, capture_output=True, text=True)
+        return r, self.log.read_text().splitlines()
+
+    def test_install_sends_no_action_to_the_app(self):
+        self.clients.write_text(json.dumps({"clients": [self.app("client:live")]}))
+        _, calls = self.run_install([])
+        self.assertFalse(any(c.startswith("rex do") for c in calls))
+
+    def test_check_does_not_install(self):
+        self.clients.write_text(json.dumps({"clients": [self.app("client:live")]}))
+        _, calls = self.run_check()
+        self.assertNotIn("rexboard serve --stop", calls)
+        self.assertFalse((self.home / ".config").exists())
+
     def test_warns_when_remote_control_is_off(self):
         self.clients.write_text(json.dumps({"clients": [self.app("client:live")]}))
         self.do_out.write_text("Error: Rex.app is not accepting actions. Turn on Remote Control in its Settings under General.\n")
-        r, calls = self.run_install([])
-        self.assertIn("Remote Control", r.stderr)
+        r, calls = self.run_check()
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Remote Control 이 꺼져", r.stderr)
         self.assertIn("rex do -C client:live session.select session_id=session:00000000-0000-0000-0000-000000000000", calls)
 
     def test_no_remote_control_warning_when_actions_are_accepted(self):
         self.clients.write_text(json.dumps({"clients": [self.app("client:live")]}))
         self.do_out.write_text("Error: no session session:00000000-0000-0000-0000-000000000000\n")
-        r, _ = self.run_install([])
+        r, _ = self.run_check()
+        self.assertEqual(r.returncode, 0, r.stderr)
         self.assertNotIn("Remote Control 이 꺼져", r.stderr)
 
     def test_skips_disconnected_app_clients(self):
         self.clients.write_text(json.dumps({"clients": [self.app("client:dead", "disconnected")]}))
         self.do_out.write_text("Error: Rex.app is not accepting actions.\n")
-        r, calls = self.run_install([])
+        r, calls = self.run_check()
         self.assertFalse(any(c.startswith("rex do") for c in calls))
         self.assertNotIn("Remote Control 이 꺼져", r.stderr)
 
