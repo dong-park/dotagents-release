@@ -19,6 +19,7 @@ export const AGENTS = [
   { id: "claude", label: "Claude Code", dir: ".claude" },
   { id: "pi", label: "pi", dir: ".pi" },
   { id: "codex", label: "Codex", dir: ".codex" },
+  { id: "capy", label: "Capy", dir: ".capy" },
   { id: "cursor", label: "Cursor", dir: ".cursor" },
   { id: "grok", label: "Grok", dir: ".grok" },
   { id: "agents", label: "공용 ~/.agents (Gemini 등)", always: true },
@@ -34,6 +35,7 @@ export const COMPONENTS = [
   { id: "q2", label: "q2d 데몬 (상주 서비스 등록)", on: false },
   { id: "lazygit", label: "lazygit + delta", on: false },
   { id: "rex", label: "Rex 설정", on: false },
+  { id: "shell", label: "zsh 설정 + starship", on: false },
 ];
 export const OPTIONS = [{ id: "updateCheck", label: "셸을 열 때 새 버전 알림 (하루 한 번)", on: true }];
 

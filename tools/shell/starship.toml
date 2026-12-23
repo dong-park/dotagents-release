@@ -1,0 +1,191 @@
+palette = "grey"
+
+# $all 을 쓰지 않는다 — starship 이 아는 모든 언어 모듈을 디렉토리마다 탐지하는데,
+# c(cc/gcc)와 swift 는 컴파일러를 실제로 실행해서 프롬프트당 2초까지 먹었다.
+# 아래는 "이 머신에서 실제로 보고 싶은 것"만 나열한 목록이다. 새 언어를 띄우고
+# 싶으면 여기에 추가한다 — 안 적힌 모듈은 실행 자체가 안 된다.
+format = """$username$hostname$directory$fill\
+[$git_branch$git_status$git_state$nodejs$python$rust$golang$package$jobs$cmd_duration](grey)\
+$time$line_break$character"""
+
+# 그래도 뭔가 느려지면 여기서 잘린다 — 500ms 넘게 끄는 모듈은 프롬프트를 못 잡는다.
+command_timeout = 500
+
+# ── Shell interaction ──────────────────────────────────────────────
+
+[character]
+success_symbol = "[@](bold green)"
+error_symbol = "[@](bold red)"
+
+[fill]
+symbol = '─'
+style = '#333333'
+
+# ── Context modules ────────────────────────────────────────────────
+
+[username]
+style_user = "#a0a0a0"
+style_root = "bold #a0a0a0"
+format = "[$user]($style)"
+show_always = false
+
+[hostname]
+ssh_only = true
+style = "#a0a0a0"
+format = "[$hostname]($style)"
+disabled = false
+
+[directory]
+truncation_length = 4
+truncate_to_repo = true
+style = "bold #e0e0e0"
+format = "[$path]($style)"
+
+[shell]
+disabled = true
+
+# ── Time ────────────────────────────────────────────────────────────
+
+[time]
+disabled = false
+time_format = "%F %T"
+style = "#707070"
+format = '[$time]($style)'
+
+# ── Command duration ──────────────────────────────────────────────
+
+[cmd_duration]
+min_time = 10000
+style = "#a0a0a0"
+format = "[⏱ $duration]($style)"
+
+# ── Git modules ────────────────────────────────────────────────────
+
+[git_branch]
+symbol = "git "
+# style = "#a0a0a0"
+# format = "[$symbol$branch]($style)"
+
+# [git_status]
+# style = "#a0a0a0"
+# format = "[$all_status$ahead_behind]($style)"
+# conflicted = "≠"
+# ahead = "⇡"
+# behind = "⇣"
+# diverged = "⇕"
+# up_to_date = ""
+
+# [git_commit]
+# style = "#a0a0a0"
+# format = "[$hash]($style)"
+
+# [git_state]
+# style = "#a0a0a0"
+# format = '[\($state( $progress_current of $progress_total)\)]($style)'
+
+# ── Language runtimes ──────────────────────────────────────────────
+
+[nodejs]
+symbol = "node "
+style = "#a0a0a0"
+format = "[$symbol($version )]($style)"
+
+[rust]
+symbol = "rs "
+style = "#a0a0a0"
+format = "[$symbol($version )]($style)"
+
+[golang]
+symbol = "go "
+style = "#a0a0a0"
+format = "[$symbol($version )]($style)"
+
+[python]
+symbol = "py "
+style = "#a0a0a0"
+format = "[$symbol($version )]($style)"
+
+# ── Cloud / DevOps ────────────────────────────────────────────────
+
+[aws]
+symbol = "aws "
+style = "#a0a0a0"
+format = "[$symbol($profile )]($style)"
+
+[gcloud]
+disabled = true
+
+[kubernetes]
+symbol = "k8s "
+style = "#a0a0a0"
+format = '[$symbol\($context\)]($style)'
+
+[terraform]
+symbol = "tf "
+style = "#a0a0a0"
+format = "[$symbol($workspace)]($style)"
+
+# ── Package management ────────────────────────────────────────────
+
+[package]
+symbol = "package "
+style = "#a0a0a0"
+format = "[$symbol$version]($style)"
+
+# ── System modules ────────────────────────────────────────────────
+
+[jobs]
+symbol = "⚙ "
+style = "#a0a0a0"
+format = "[$symbol$number]($style)"
+threshold = 1
+
+[memory_usage]
+disabled = true
+
+[battery]
+disabled = true
+
+[shlvl]
+style = "#a0a0a0"
+format = "[$shlvl]($style)"
+threshold = 2
+
+# ── Palette (all colours mapped to a single grey) ─────────────────
+
+[palettes.grey]
+grey = "#a0a0a0"
+none = "#a0a0a0"
+white = "#a0a0a0"
+rosewater = "#a0a0a0"
+flamingo = "#a0a0a0"
+pink = "#a0a0a0"
+mauve = "#a0a0a0"
+maroon = "#a0a0a0"
+peach = "#a0a0a0"
+sky = "#a0a0a0"
+sapphire = "#a0a0a0"
+blue = "#a0a0a0"
+lavender = "#a0a0a0"
+text = "#a0a0a0"
+subtext1 = "#a0a0a0"
+subtext0 = "#a0a0a0"
+overlay2 = "#a0a0a0"
+overlay1 = "#a0a0a0"
+overlay0 = "#a0a0a0"
+surface2 = "#a0a0a0"
+surface1 = "#a0a0a0"
+surface0 = "#a0a0a0"
+base = "#a0a0a0"
+mantle = "#a0a0a0"
+crust = "#a0a0a0"
+background = "#a0a0a0"
+current_line = "#a0a0a0"
+foreground = "#a0a0a0"
+comment = "#a0a0a0"
+cyan = "#a0a0a0"
+green = "#a0a0a0"
+orange = "#a0a0a0"
+purple = "#a0a0a0"
+red = "#a0a0a0"
+yellow = "#a0a0a0"

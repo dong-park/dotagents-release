@@ -17,6 +17,7 @@
 # 고를 때만 걷어내는 것 (--components 에 적는다):
 #   lazygit      lazygit 설정 링크와 ~/.gitconfig의 delta include 제거
 #   rex          ~/.config/rex/{init.lua,rexboard.lua} 링크 제거, .bak 되돌림
+#   shell        ~/.zshrc 의 「# dotagents shell」 줄과 starship.toml 링크 제거, .pre-dotagents 되돌림
 #
 # 되돌리지 않는 것:
 #   settings.json 훅과 상태줄은 손으로 등록한 것이다. 훅 링크를 걷어내면 직접 지운다
@@ -57,7 +58,7 @@ agents|$HOME/.agents/skills|"
 DRY=0
 RESTORE=0
 COMPONENTS="skills,subagents,hooks,commands,instructions,pi-config,bin,q2"
-AGENTS="claude,cursor,grok,gemini,codex,agents,pi"
+AGENTS="claude,cursor,grok,gemini,codex,agents,pi,capy"
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -242,6 +243,11 @@ if agent_enabled codex && component_enabled instructions; then
   unlink_if_ours "$CODEX_DIR/AGENTS.md"
 fi
 
+if agent_enabled capy; then
+  capy_args=(); [ "$DRY" = 1 ] && capy_args+=(--dry-run)
+  python3 "$CC_DIR/scripts/capy-sync.py" remove --components "$COMPONENTS" ${capy_args[@]+"${capy_args[@]}"}
+fi
+
 # pi 지침은 링크가 아니라 생성 파일이다. 첫 줄 표시로 우리 파일인지 가린다.
 if agent_enabled pi && component_enabled instructions; then
   pi_md="$PI_DIR/APPEND_SYSTEM.md"
@@ -363,6 +369,41 @@ else
     fi
   done
   info "rexboard 바이너리는 남겼다. Rex 에 반영하려면 rex config reload"
+fi
+
+# --- 6. shell (opt-in) ------------------------------------------------------------
+
+step "opt  shell"
+
+if ! component_enabled shell; then
+  info "skipped (--components 에 shell 없음)"
+else
+  star="${XDG_CONFIG_HOME:-$HOME/.config}/starship.toml"
+  if [ "$(readlink "$star" 2>/dev/null || true)" = "$CC_DIR/tools/shell/starship.toml" ]; then
+    run rm "$star"
+    ok "지움 $star"
+    if [ -e "$star.pre-dotagents" ] || [ -L "$star.pre-dotagents" ]; then
+      run mv "$star.pre-dotagents" "$star"
+      ok "되돌림 $star.pre-dotagents"
+    fi
+  else
+    info "$star 은 이 레포 링크가 아니다 — 남긴다"
+  fi
+  rc="$HOME/.zshrc"
+  if [ -f "$rc" ] && grep -q '# dotagents shell$' "$rc"; then
+    if [ "$DRY" = 1 ]; then
+      echo "  [dry-run] $rc 에서 dotagents shell 줄 제거"
+    else
+      grep -v '# dotagents shell$' "$rc" > "$rc.dotagents-tmp" || true
+      cat "$rc.dotagents-tmp" > "$rc"
+      rm "$rc.dotagents-tmp"
+      ok "$rc 에서 dotagents shell 줄을 뺐다"
+      if [ ! -s "$rc" ] && { [ -e "$rc.pre-dotagents" ] || [ -L "$rc.pre-dotagents" ]; }; then
+        mv "$rc.pre-dotagents" "$rc"
+        ok "되돌림 $rc.pre-dotagents"
+      fi
+    fi
+  fi
 fi
 
 # --- 설치가 만든 것 ------------------------------------------------------------

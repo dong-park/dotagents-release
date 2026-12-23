@@ -49,22 +49,18 @@ description: Rex 블록에 하위 Pi를 띄워 일을 맡기고 결과를 받아
 - 구현은 작업마다 워크트리를 만든다. 원래 저장소 폴더에서 돌리지 않는다. 자리는 `worktree` 스킬이 정한다.
   ```bash
   WT="$(bash ~/.agents/skills/worktree/new.sh delegate/<주제> | tail -1)"
-  term run --name coding-<주제> --cwd "$WT" -- /usr/bin/env "PATH=$PATH" pi-role coding
+  term run --session delegates --name coding-<주제> --cwd "$WT" -- /usr/bin/env "PATH=$PATH" pi-role coding
   ```
 - 구현이 끝나면 부모가 `git -C "$WT" diff`로 변경을 확인하고 사용자에게 보고한다. 합치기와 워크트리 삭제는 사용자가 정한다.
 
 ## 절차
 
-1. 띄운다. 이름은 `역할-주제` 형식으로 짓는다. `term run`은 블록을 새 Rex 창에 `--focus=false`로 띄우고 블록 id를 주소로 낸다. 맡길 일은 여기서 넘기지 않는다. `pi-role`의 `--` 뒤가 pi 옵션이다.
+1. 띄운다. 이름은 `역할-주제` 형식으로 짓는다. `--session delegates`를 빼지 않는다. 사용자가 보는 세션의 탭 줄에 워커가 뜨지 않게 하려는 것이다. `term run`은 블록 id를 주소로 낸다. 맡길 일은 여기서 넘기지 않는다. `pi-role`의 `--` 뒤가 pi 옵션이다.
    ```bash
-   A=$(term run --name recon-auth --cwd "$PWD" -- /usr/bin/env "PATH=$PATH" pi-role recon -- --tools read,grep,find,ls)
-   B=$(term run --name review-auth --cwd "$PWD" -- /usr/bin/env "PATH=$PATH" pi-role review --author "$PI_PROVIDER/$PI_MODEL" -- --tools read,grep,find,ls)
+   A=$(term run --session delegates --name recon-auth --cwd "$PWD" -- /usr/bin/env "PATH=$PATH" pi-role recon -- --tools read,grep,find,ls)
+   B=$(term run --session delegates --name review-auth --cwd "$PWD" -- /usr/bin/env "PATH=$PATH" pi-role review --author "$PI_PROVIDER/$PI_MODEL" -- --tools read,grep,find,ls)
    ```
-   recon은 띄운 바로 뒤 부모 블록 오른쪽 칸에 40%로 붙인다. 사용자가 조사 과정을 옆에서 보게 하려는 것이다. `term run`에는 칸을 나누는 옵션이 없다. 그래서 `rex move`에 블록 id를 넘겨 옮긴다. 다른 역할은 새 창에 둔다.
-   ```bash
-   rex move "${A##*/}" right "$REX_BLOCK" --ratio 40
-   ```
-   `rex`가 PATH에 없으면 `$REX_BIN_DIR/rex`를 쓴다.
+   사용자가 과정을 옆에서 보겠다고 할 때만 `--session delegates`를 빼고 띄운다.
 2. pi가 뜰 때까지 기다린다: `term wait "$A" "$B" --timeout 60`. pi가 뜨기 전에 보낸 글은 사라질 수 있다.
 3. 일을 보내고 끝날 때까지 기다린다. `term wait`는 상태가 `idle`이 되거나 블록이 끝나면 돌아온다. `term send` 전에 남은 `idle`은 세지 않는다.
    ```bash
@@ -77,7 +73,11 @@ description: Rex 블록에 하위 Pi를 띄워 일을 맡기고 결과를 받아
    term read "$A" --lines 300
    ```
 5. 이어서 시킬 일이 있으면 같은 블록에 보내고 다시 기다린다.
-6. 끝나면 블록은 남겨 둔다. 사용자가 들어가 볼 수 있다. 닫으라고 하면 `term keys "$A" ctrl+d`로 pi를 끝낸다.
+6. 결과를 확인했으면 내가 띄운 워커를 닫는다. 남길 결과는 닫기 전에 파일이나 보고에 옮긴다.
+   ```bash
+   term keys "$A" ctrl+d
+   ```
+   실패했거나 질문 중인 워커와 사용자가 검토할 coding 워커는 닫지 않는다. 검토를 기다리는 coding 워커는 rexboard의 NEEDS YOU에서 내린다: `rexboard seen "local/block:$A"`.
 
 ## 긴 작업은 새 스레드로
 
@@ -101,4 +101,4 @@ term send <block_ids의 블록 id> "<맡길 일>" --enter
 - 하위 에이전트가 한도로 멈추면 위 「한도」대로 둔다. 손으로 모델을 바꿔 다시 띄우지 않는다.
 - `pi`·`pi-role` 앞의 `/usr/bin/env "PATH=$PATH"`를 빼지 않는다. `term run`은 셸 없이 명령을 띄운다. 그래서 부모 PATH를 넘겨야 `pi`, `pi-role`, `node`를 찾는다. `pi-role`은 `~/.pi/agent/bin`에 있다.
 - 내가 띄운 블록만 건드린다. `term ls`에서 내가 붙인 이름이 아닌 블록은 읽기만 한다.
-- 사용자에게 보고할 때 블록 이름과 주소를 함께 적는다. 사용자가 그 창을 찾아갈 수 있어야 한다.
+- 사용자에게 보고할 때 블록 이름과 주소를 함께 적는다. 닫지 않은 워커는 `rexboard`에서 골라 들어갈 수 있다고 알린다.
