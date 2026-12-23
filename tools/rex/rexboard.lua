@@ -61,7 +61,8 @@ local RUN = [==[
 sid=$1 zoomed=$2 home=$3 home_ssh=$4
 shift 4
 if [ -n "$home_ssh" ] && [ "$(hostname -s)" != "$home" ]; then
-  set -- ssh -t -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$home_ssh" "$@"
+  set -- ssh -t -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new \
+    -o ControlMaster=auto -o "ControlPath=$HOME/.ssh/rexboard-%C" -o ControlPersist=10m "$home_ssh" "$@"
 fi
 err=$(mktemp)
 "$@" 2>"$err"
