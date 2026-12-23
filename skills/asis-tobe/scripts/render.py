@@ -9,9 +9,10 @@ import glob, html, json, os, shutil, subprocess, sys, base64, mimetypes
 
 
 def find_chrome():
-    # 맥은 Chrome 앱, 리눅스는 Playwright 가 받아 둔 Chromium 을 쓴다. snap chromium 은 /tmp 파일을 못 읽어 맨 뒤에 둔다.
+    # 맥은 Chrome 앱이나 Playwright headless shell, 리눅스는 Playwright 가 받아 둔 Chromium 을 쓴다. snap chromium 은 /tmp 파일을 못 읽어 맨 뒤에 둔다.
     found = [os.environ.get("CHROME"), "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
              *sorted(glob.glob(os.path.expanduser("~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome")), reverse=True),
+             *sorted(glob.glob(os.path.expanduser("~/Library/Caches/ms-playwright/chromium_headless_shell-*/*/chrome-headless-shell")), reverse=True),
              shutil.which("google-chrome"), shutil.which("chromium"), shutil.which("chromium-browser")]
     return next((c for c in found if c and os.access(c, os.X_OK)), found[1])
 
