@@ -24,6 +24,22 @@ for _, path in ipairs({ "/opt/homebrew/bin/rexboard", "/usr/local/bin/rexboard",
     break
   end
 end
+-- dotagents: 원격 pane 에서 띄운 보드의 enter 는 원격 기기의 Rex 앱 창을 옮긴다. 그래서 원격에서는 ssh 로 이 기기의 rexboard 를 띄운다.
+local HOME_HOST, HOME_SSH = "", ""
+do
+  local h = rex.exec{ "hostname", "-s" }
+  if h and h.ok then HOME_HOST = (h.stdout:gsub("%s+$", "")) end
+  for _, ts in ipairs({ "/Applications/Tailscale.app/Contents/MacOS/Tailscale", "/opt/homebrew/bin/tailscale", "/usr/local/bin/tailscale" }) do
+    local f = io.open(ts, "r")
+    if f then f:close() end
+    local r = f and rex.exec{ ts, "status", "--self", "--peers=false", "--json" }
+    local dns = r and r.ok and r.stdout:match([["DNSName":%s*"([^"]+)"]])
+    if dns then
+      HOME_SSH = (os.getenv("USER") or "") .. "@" .. dns:gsub("%.$", "")
+      break
+    end
+  end
+end
 local BOUNDS = { 0.08, 0.08, 0.84, 0.84 } -- x, y, width, height: a share of the window
 
 -- Each variant is the flags `rexboard board --once` opens with (docs/tui.md, Popup). A flag wins for
@@ -42,8 +58,11 @@ local VARIANTS = {
 -- Rex sets REX_BIN_DIR to the folder of its own rex, which is the copy that matches the server
 -- even when PATH has none; without it, rex is looked up on PATH.
 local RUN = [==[
-sid=$1 zoomed=$2
-shift 2
+sid=$1 zoomed=$2 home=$3 home_ssh=$4
+shift 4
+if [ -n "$home_ssh" ] && [ "$(hostname -s)" != "$home" ]; then
+  set -- ssh -t -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "$home_ssh" "$@"
+fi
 err=$(mktemp)
 "$@" 2>"$err"
 code=$?
@@ -106,7 +125,7 @@ rex.action{
     if type(zoomed) ~= "string" then
       zoomed = ""
     end
-    local command = { "sh", "-c", RUN, "rexboard", view.session_id, zoomed, BIN, "board", "--once" }
+    local command = { "sh", "-c", RUN, "rexboard", view.session_id, zoomed, HOME_HOST, HOME_SSH, BIN, "board", "--once" }
     for _, flag in ipairs(flags) do
       command[#command + 1] = flag
     end
