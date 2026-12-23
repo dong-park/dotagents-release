@@ -145,6 +145,7 @@ Capy는 개인 드라이브(`~/.capy/drive/user-*`)의 `AGENTS.md`와 `skills/`�
 | `pi-sessions` | `bot`이 pi 대화 기록 파일을 찾게 한다 |
 | `plan-graph` | 의존성 그래프 계획을 체크리스트로 그린다 |
 | `provider-limits` | provider 사용 한도를 아래 줄에 띄운다 |
+| `quote-copy` | 답 속 인용 블록을 클릭하면 그 글만 클립보드에 넣는다. 전체화면 모드에서만 된다 |
 | `rich-answer` | 제목과 비교 카드를 그려 답을 읽기 좋게 보여 준다 |
 | `task-title` | 터미널 탭 제목에 요청을 띄운다 |
 | `taxi-horse` | 일하는 동안 입력창 위에 택시 미터기 말이 달린다 |

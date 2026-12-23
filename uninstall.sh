@@ -10,7 +10,7 @@
 #   Cursor       ~/.cursor/agents 링크, ~/.cursor/skills/<name> 링크
 #   Grok·Gemini·Codex·shared   <skills root>/<name> 링크, ~/.codex/hooks·AGENTS.md 링크
 #   pi           ~/.pi/agent/APPEND_SYSTEM.md — 첫 줄이 dotagents 생성 표시일 때만 지운다
-#                ~/.pi/agent/{themes,zentui.json,extensions/{eko24ive-pi-ask.json,linked-images.ts,compact-paste.ts,auto-compact.ts,hop-arrival.ts,provider-limits.ts,monitor-tui-only.ts,cc-transcript.ts,task-title.ts,model-fallback},bin/pi-role,auto-compact.json} 링크 (pi-config)
+#                ~/.pi/agent/{themes,zentui.json,extensions/{eko24ive-pi-ask.json,linked-images.ts,quote-copy.ts,compact-paste.ts,auto-compact.ts,hop-arrival.ts,provider-limits.ts,monitor-tui-only.ts,cc-transcript.ts,task-title.ts,model-fallback},bin/pi-role,auto-compact.json} 링크 (pi-config)
 #   명령         ~/.local/bin/{dotagents,term,q2,q2d} 링크 (bin)
 #   셸           ~/.zshrc·~/.bashrc 의 「# dotagents update-check」 줄
 #
@@ -46,7 +46,7 @@ PI_DIR="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
 # install.sh 의 PI_LINKS 와 같은 목록이다.
 # install.sh 의 BIN_LINKS 와 같은 목록이다.
 BIN_LINKS="tools/dotagents/dotagents tools/term/term tools/q2/q2 tools/q2/q2d"
-PI_LINKS="themes zentui.json extensions/eko24ive-pi-ask.json extensions/linked-images.ts extensions/mermaid-view extensions/rich-answer extensions/compact-paste.ts extensions/auto-compact.ts extensions/hop-arrival.ts extensions/provider-limits.ts extensions/monitor-tui-only.ts extensions/cc-transcript.ts extensions/task-title.ts extensions/work-hint.ts extensions/plan-graph.ts extensions/agent-status.ts extensions/pi-sessions.ts extensions/model-fallback extensions/background bin/pi-role auto-compact.json"
+PI_LINKS="themes zentui.json extensions/eko24ive-pi-ask.json extensions/linked-images.ts extensions/mermaid-view extensions/rich-answer extensions/quote-copy.ts extensions/compact-paste.ts extensions/auto-compact.ts extensions/hop-arrival.ts extensions/provider-limits.ts extensions/monitor-tui-only.ts extensions/cc-transcript.ts extensions/task-title.ts extensions/work-hint.ts extensions/plan-graph.ts extensions/agent-status.ts extensions/pi-sessions.ts extensions/model-fallback extensions/background bin/pi-role auto-compact.json"
 PI_MARKER="<!-- dotagents 생성 파일: scripts/build-pi-system.sh 가 만든다. 직접 고치지 않는다. -->"
 
 # install.sh의 AGENT_ROWS와 같은 표다. 에이전트를 더하면 두 곳에 같이 적는다.

@@ -17,7 +17,7 @@
 #                드라이브가 없는 기기는 건너뜀)
 #   pi           ~/.pi/agent/APPEND_SYSTEM.md (← scripts/build-pi-system.sh, 전역 지침 생성 파일.
 #                pi가 없는 기기는 건너뜀. 스킬은 ~/.agents/skills 로 읽는다)
-#                ~/.pi/agent/settings.json (← pi/settings.json 공통값을 합침), ~/.pi/agent/{themes,zentui.json,extensions/{eko24ive-pi-ask.json,linked-images.ts,mermaid-view,rich-answer,compact-paste.ts,auto-compact.ts,hop-arrival.ts,provider-limits.ts,monitor-tui-only.ts,cc-transcript.ts,task-title.ts,work-hint.ts,plan-graph.ts,agent-status.ts,pi-sessions.ts,model-fallback,background},bin/pi-role,auto-compact.json} (← pi/, pi-config)
+#                ~/.pi/agent/settings.json (← pi/settings.json 공통값을 합침), ~/.pi/agent/{themes,zentui.json,extensions/{eko24ive-pi-ask.json,linked-images.ts,mermaid-view,rich-answer,quote-copy.ts,compact-paste.ts,auto-compact.ts,hop-arrival.ts,provider-limits.ts,monitor-tui-only.ts,cc-transcript.ts,task-title.ts,work-hint.ts,plan-graph.ts,agent-status.ts,pi-sessions.ts,model-fallback,background},bin/pi-role,auto-compact.json} (← pi/, pi-config)
 #
 # Also:
 #   ~/.claude/{agents,hooks,commands,rules}, ~/.claude/dotagents-global.md (← global/AGENTS.md)
@@ -60,7 +60,7 @@ PI_DIR="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
 BIN_LINKS="tools/dotagents/dotagents tools/term/term tools/q2/q2 tools/q2/q2d"
 # settings.json 은 링크가 아니다. pi가 기본 모델·changelog 버전을 기기마다 따로 쓴다.
 # 레포 pi/settings.json 에는 모든 기기 공통값만 두고 scripts/pi-settings-sync.py 가 기기 파일에 합친다.
-PI_LINKS="themes zentui.json extensions/eko24ive-pi-ask.json extensions/linked-images.ts extensions/mermaid-view extensions/rich-answer extensions/compact-paste.ts extensions/auto-compact.ts extensions/hop-arrival.ts extensions/provider-limits.ts extensions/monitor-tui-only.ts extensions/cc-transcript.ts extensions/task-title.ts extensions/work-hint.ts extensions/plan-graph.ts extensions/agent-status.ts extensions/pi-sessions.ts extensions/model-fallback extensions/background bin/pi-role auto-compact.json"
+PI_LINKS="themes zentui.json extensions/eko24ive-pi-ask.json extensions/linked-images.ts extensions/mermaid-view extensions/rich-answer extensions/quote-copy.ts extensions/compact-paste.ts extensions/auto-compact.ts extensions/hop-arrival.ts extensions/provider-limits.ts extensions/monitor-tui-only.ts extensions/cc-transcript.ts extensions/task-title.ts extensions/work-hint.ts extensions/plan-graph.ts extensions/agent-status.ts extensions/pi-sessions.ts extensions/model-fallback extensions/background bin/pi-role auto-compact.json"
 
 # Per-skill agents — "name|skills root|hooks root(optional)", one line per agent.
 # Adding an agent = adding one row; link loops and --doctor iterate this table.
