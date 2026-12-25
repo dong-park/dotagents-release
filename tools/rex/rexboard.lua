@@ -14,9 +14,9 @@
 -- the layout. If rexboard is not on the PATH of Rex's server, give BIN its full path.
 
 local KEY = "ctrl+[KeyX]>[KeyF]"
--- dotagents: Rex 서버 PATH 에 Homebrew 가 없을 수 있어 그 경로를 먼저 본다
+-- dotagents: install.sh 가 포크를 ~/.local/bin 에 둔다. 예전에 brew 로 깐 원본보다 먼저 본다
 local BIN = "rexboard"
-for _, path in ipairs({ "/opt/homebrew/bin/rexboard", "/usr/local/bin/rexboard", (os.getenv("HOME") or "") .. "/.local/bin/rexboard" }) do
+for _, path in ipairs({ (os.getenv("HOME") or "") .. "/.local/bin/rexboard", "/opt/homebrew/bin/rexboard", "/usr/local/bin/rexboard" }) do
   local f = io.open(path, "r")
   if f then
     f:close()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tools/rex/install.sh 점검: 업데이트 끝에 rexboard serve 를 다시 띄우고, 주소가 겹치는 rex 호스트를 경고한다.
+"""tools/rex/install.sh 점검: rexboard 포크를 깔고, 업데이트 끝에 rexboard serve 를 다시 띄우고, 주소가 겹치는 rex 호스트를 경고한다.
 
 실행: python3 -m unittest scripts/test_rex_install.py
 임시 HOME 과 가짜 rex·rexboard 로 돈다. 이 기기의 Rex 설정은 건드리지 않는다.
@@ -29,7 +29,7 @@ class RexInstallTest(unittest.TestCase):
         self.home.mkdir()
         bin_dir = base / "bin"
         bin_dir.mkdir()
-        for name in ("rex", "rexboard"):
+        for name in ("rex", "rexboard", "cargo"):
             (bin_dir / name).write_text(FAKE)
             (bin_dir / name).chmod(0o755)
         self.log = base / "calls.log"
@@ -52,6 +52,14 @@ class RexInstallTest(unittest.TestCase):
     def test_restarts_rexboard_serve(self):
         _, calls = self.run_install([])
         self.assertIn("rexboard serve --stop", calls)
+
+    def test_installs_the_rexboard_fork_even_when_one_is_present(self):
+        _, calls = self.run_install([])
+        cargo = [c for c in calls if c.startswith("cargo install")]
+        self.assertEqual(len(cargo), 1)
+        self.assertIn("--git https://github.com/dong-park/rexboard --rev ", cargo[0])
+        self.assertIn(f"--root {self.home}/.local", cargo[0])
+        self.assertLess(calls.index(cargo[0]), calls.index("rexboard serve --stop"))
 
     def test_warns_hosts_sharing_an_endpoint(self):
         url = "https://mac-rex.example.ts.net"

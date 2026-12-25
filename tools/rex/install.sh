@@ -37,13 +37,20 @@ for c in json.load(sys.stdin).get("clients") or []:
   exit 0
 fi
 
-# 1. rexboard — 없으면 brew 로
-if ! command -v rexboard >/dev/null; then
-  if command -v brew >/dev/null; then
-    run brew install vanducng/tap/rexboard
-  else
-    echo "brew 없음 — rexboard 를 직접 설치: curl -fsSL https://raw.githubusercontent.com/vanducng/rexboard/main/install.sh | sh" >&2
-  fi
+# 1. rexboard — 포크를 고정한 커밋으로 빌드해 ~/.local/bin 에 둔다. 올릴 때는 RB_REV 를 바꾼다. 같은 커밋이면 cargo 가 건너뛴다.
+RB_REPO="https://github.com/dong-park/rexboard"
+RB_REV="1a5c3b11d466318d19427616e1069fc353b96142"
+RB_ROOT="$HOME/.local"
+cargo_bin="$(command -v cargo || true)"
+[ -z "$cargo_bin" ] && [ -x "$HOME/.cargo/bin/cargo" ] && cargo_bin="$HOME/.cargo/bin/cargo"
+if [ -n "$cargo_bin" ]; then
+  # 링커보다 새 SDK 가 깔려 있으면 cc 가 그것을 골라 링크가 깨진다. Command Line Tools 의 기본 SDK 를 준다.
+  clt_sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk
+  if [ -z "${SDKROOT:-}" ] && [ -d "$clt_sdk" ]; then export SDKROOT="$clt_sdk"; fi
+  run "$cargo_bin" install --quiet --locked --git "$RB_REPO" --rev "$RB_REV" --root "$RB_ROOT" \
+    || echo "! rexboard 포크 빌드 실패 — 있던 rexboard 를 그대로 둔다" >&2
+else
+  echo "! cargo 없음 — rexboard 포크를 빌드하지 못한다. https://rustup.rs 로 Rust 를 깔고 다시 돌린다" >&2
 fi
 
 # 2. 설정 파일 — 레포 파일을 심링크. 기존 파일은 .bak 으로.
