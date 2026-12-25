@@ -61,7 +61,8 @@ local RUN = [==[
 sid=$1 zoomed=$2 home=$3 home_ssh=$4
 shift 4
 if [ -n "$home_ssh" ] && [ "$(hostname -s)" != "$home" ]; then
-  set -- ssh -t -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new \
+  # LogLevel=ERROR: ssh 는 잘 끝나도 "Shared connection to … closed." 를 찍고, 그러면 아래에서 오류로 보고 창이 남는다.
+  set -- ssh -t -o LogLevel=ERROR -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new \
     -o ControlMaster=auto -o "ControlPath=$HOME/.ssh/rexboard-%C" -o ControlPersist=10m "$home_ssh" "$@"
 fi
 err=$(mktemp)
