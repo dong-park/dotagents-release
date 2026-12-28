@@ -89,7 +89,7 @@ Capy는 개인 드라이브(`~/.capy/drive/user-*`)의 `AGENTS.md`와 `skills/`�
 |---|---|
 | `skills/` | 스킬 14개. `npx skills add`도 이 폴더를 읽는다 |
 | `global/AGENTS.md`, `rules/`, `output-styles/` | 전역 작업 원칙, 계획·검증 규칙, 문장 규칙 |
-| `pi/` | pi 확장 18개, 테마, 설정 공통값, `pi-role` |
+| `pi/` | pi 확장 19개, 테마, 설정 공통값, `pi-role` |
 | `tools/` | `q`, `q2`, `term`, `bot` 같은 명령과 선택 도구 |
 | `hooks/` | Claude Code 상태 줄, 서브에이전트 화법 |
 | `scripts/` | 설치가 부르는 동기화 스크립트와 시험 |
@@ -107,7 +107,7 @@ Capy는 개인 드라이브(`~/.capy/drive/user-*`)의 `AGENTS.md`와 `skills/`�
 | `remote-view` | 로컬 결과 파일을 Tailscale 기기에서 열 주소로 내준다 |
 | `shorts` | 내용을 1~2분 세로 영상으로 만든다 |
 | `skill-authoring` | 스킬을 만들고 고치는 기준이다 |
-| `slack-post` | 이슈 폴더마다 글과 이미지를 슬랙 채널에 올린다 |
+| `slack-post` | 이슈 폴더마다 글과 이미지를 슬랙 입력창에 초안으로 넣는다 |
 | `ticktick` | 틱틱 할 일을 브라우저로 읽고 고친다 |
 | `voice` | 정해진 인격과 문장 규칙으로 글을 쓴다 |
 | `work-board` | GitHub 보드에 주간 계획과 문서 항목을 쓴다 |
@@ -147,6 +147,7 @@ Capy는 개인 드라이브(`~/.capy/drive/user-*`)의 `AGENTS.md`와 `skills/`�
 | `provider-limits` | provider 사용 한도를 아래 줄에 띄운다 |
 | `quote-copy` | 답 속 인용 블록을 클릭하면 그 글만 클립보드에 넣는다. 전체화면 모드에서만 된다 |
 | `rich-answer` | 제목과 비교 카드를 그려 답을 읽기 좋게 보여 준다 |
+| `slack-guard` | 에이전트가 슬랙에 글을 보내지 못하게 막는다. 초안 쓰기와 검색은 된다. 슬랙 API와 웹훅을 부르는 `curl`도 막는다 |
 | `task-title` | 터미널 탭 제목에 요청을 띄운다 |
 | `taxi-horse` | 일하는 동안 입력창 위에 택시 미터기 말이 달린다 |
 | `work-hint` | 일하는 동안 입력창 테두리에 띠가 돈다 |

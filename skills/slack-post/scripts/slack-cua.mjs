@@ -2,7 +2,7 @@
 //   const { slackKit } = await import(`file://<스킬 폴더>/scripts/slack-cua.mjs?t=${Date.now()}`);   // file:// 없이 ?t=를 붙이면 못 찾는다
 //   const kit = slackKit(app);   // app = await cua.getApp("Slack"), 올릴 채널을 연 상태
 // cua_repl은 eval을 막는다. 문자열로 읽어 실행하지 말고 import로 불러온다.
-// 메시지를 보내는 함수는 kit.send 하나다. 나머지는 입력창을 채우거나 비우거나 읽기만 한다.
+// 입력창을 채우거나 비우거나 읽기만 한다. 보내는 함수는 없다. 보내기는 사용자가 누른다.
 // 미리보기: node slack-cua.mjs <폴더> → 항목마다 이미지 경로와 붙여 넣을 HTML을 찍는다. 슬랙은 건드리지 않는다.
 import fs from "node:fs";
 import { pathToFileURL } from "node:url";
@@ -97,22 +97,6 @@ export function slackKit(app) {
     return "discarded";
   }
 
-  // 지금 입력창에 있는 글을 보낸다. 업로드가 끝나길 기다리고, 채널에 올라간 것을 확인한다.
-  async function send(item) {
-    const name = fileName(item);
-    let s = await full();
-    for (let k = 0; k < 20 && s.includes(`${name} 업로드 중`); k++) s = await full();
-    if (s.includes(`${name} 업로드 중`)) throw new Error(`업로드가 끝나지 않음: ${name}`);
-    await app.click(need(s, /버튼 지금 보내기$/, "지금 보내기 버튼"));
-    s = await full();
-    const posted = lines(s).some((l) => !COMPOSER.test(l) && norm(l).includes(head(item)));
-    const image = new RegExp(`files\\.slack\\.com/files-pri/\\S*/${escRe(name)}`).test(s);
-    if (!posted || !image || !composerEmpty(s)) {
-      throw new Error(`올라간 글을 확인 못 함: ${head(item)} (글 ${posted}, 이미지 ${image})`);
-    }
-    return `sent: ${head(item)}`;
-  }
-
   // 스크린샷 가로세로. 맥 cua는 JPEG를 준다. PNG도 읽는다.
   const imageSize = (b) => {
     const u16 = (i) => (b[i] << 8) | b[i + 1];
@@ -157,7 +141,7 @@ export function slackKit(app) {
     return result();
   }
 
-  return { toHtml, items, attach, fill, stage, discard, send, checkAll, listPoint, full };
+  return { toHtml, items, attach, fill, stage, discard, checkAll, listPoint, full };
 }
 
 // cua_repl에는 process가 없다. 터미널에서 직접 돌릴 때만 미리보기를 찍는다.

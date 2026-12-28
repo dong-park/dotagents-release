@@ -1,0 +1,13 @@
+#!/bin/bash --norc
+# 슬랙에 글을 올리는 API 와 웹훅만 막는다. 나머지는 진짜 curl 로 넘긴다.
+here="$(cd "$(dirname "$0")" && pwd -P)"
+if printf '%s\n' "$@" | grep -qE 'slack\.com/api/(chat\.(postMessage|scheduleMessage|postEphemeral|meMessage)|files\.(upload|completeUpload))|hooks\.slack\.com/'; then
+  echo "슬랙 전송 차단: 글은 사용자가 직접 보낸다. 초안만 답에 적는다. 우회하지 않는다." >&2
+  exit 77
+fi
+IFS=:
+for d in $PATH; do
+  [ -x "$d/curl" ] && [ "$(cd "$d" && pwd -P)" != "$here" ] && exec "$d/curl" "$@"
+done
+echo "curl: command not found" >&2
+exit 127

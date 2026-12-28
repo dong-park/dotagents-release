@@ -1,0 +1,22 @@
+#!/bin/bash --norc
+# nodejs 스크립트 앞에 prelude.mjs 를 불러오게 하고 진짜 ego-browser 로 넘긴다. 줄 번호가 밀리지 않게 첫 줄에 붙인다.
+here="$(cd "$(dirname "$0")" && pwd -P)"
+real=
+old=$IFS; IFS=:
+for d in $PATH; do
+  if [ -x "$d/ego-browser" ] && [ "$(cd "$d" && pwd -P)" != "$here" ]; then real="$d/ego-browser"; break; fi
+done
+IFS=$old
+[ -n "$real" ] || { echo "ego-browser: command not found" >&2; exit 127; }
+[ "$1" = nodejs ] || exec "$real" "$@"
+shift
+pre="await import(\"file://${here%/bin}/prelude.mjs\"); "
+args=(); inline=; code=
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -e|--eval) inline=1; code=$2; shift; [ $# -gt 0 ] && shift ;;
+    *) args+=("$1"); shift ;;
+  esac
+done
+if [ -n "$inline" ]; then exec "$real" nodejs ${args[@]+"${args[@]}"} -e "$pre$code"; fi
+{ printf '%s' "$pre"; cat; } | "$real" nodejs ${args[@]+"${args[@]}"}

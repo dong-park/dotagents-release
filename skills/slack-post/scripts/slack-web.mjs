@@ -8,7 +8,7 @@
 //   const kit = await slackWeb(page, { channel: "<채널 이름>" });   // 채널을 열고 입력창 이름을 확인한다
 //   const list = await kit.items("/절대/경로/폴더");
 //   await kit.stage(list[0]);     // 이미지 첨부 + 글 넣기. 보내지 않는다. 입력창 스크린샷을 사용자에게 보여 준다
-//   await kit.send(list[0]);      // 사용자가 승인한 뒤에만. 올라간 것을 확인한다
+//   보내기 버튼은 사용자가 누른다. 보내는 함수는 없다.
 //   await kit.discard();          // 보내지 않고 입력창을 비운다
 //   await kit.members();          // 채널 멤버 수. 1이면 사용자 혼자
 //   await kit.checkAll(list);     // 항목마다 첫 줄·이미지가 채널에 있는지 읽기만 한다
@@ -106,33 +106,6 @@ export async function slackWeb(page, { channel }) {
     return "discarded";
   }
 
-  // 지금 입력창에 있는 글을 보낸다. 업로드가 끝나길 기다리고, 채널에 올라간 것을 확인한다.
-  // 같은 첫 줄의 글이 화면에 이미 있으면 보내지 않는다. 정말 다시 올릴 때만 { force: true }.
-  async function send(item, { force = false } = {}) {
-    const t = norm(await boxText());
-    if (!t.startsWith(head(item))) throw new Error("입력창 글이 이 항목이 아님. 보내지 않음");
-    for (let k = 0; k < 25 && (await hasUpload()); k++) await page.waitForTimeout(1000);
-    if (await hasUpload()) throw new Error(`업로드가 끝나지 않음: ${fileName(item)}`);
-    const before = await count(item);
-    if (before.text > 0 && !force) throw new Error(`이미 올라간 글: ${head(item)} (보내지 않음. 다시 올리려면 { force: true })`);
-    await page.click('loc=css:button[aria-label="지금 보내기"]', { label: "send post" });
-    await page.waitForTimeout(4000);
-    const after = await count(item);
-    const body = norm(await page.evaluate(() => document.body.innerText));
-    if (after.text !== before.text + 1 || (fileName(item) && !body.includes(fileName(item))) || (await boxText()).trim()) {
-      throw new Error(`올라간 글을 확인 못 함: ${head(item)} (글 ${before.text}→${after.text})`);
-    }
-    return `sent: ${head(item)}`;
-  }
-
-  // 화면에 보이는 글 중 첫 줄이 같은 것의 개수. 중복 전송을 막는 데 쓴다.
-  // 입력창에 넣어 둔 글은 세지 않는다. 안 빼면 보내기 전에 늘 1이 되어 중복 방지가 새 글까지 막는다.
-  async function count(item) {
-    const body = norm(await page.evaluate(() => document.body.innerText));
-    const inBox = norm(await boxText()).includes(head(item)) ? 1 : 0;
-    return { text: body.split(head(item)).length - 1 - inBox };
-  }
-
   // 채널 머리의 멤버 수. 1이면 사용자 혼자라 올리기 전에 알린다. 못 읽으면 null.
   async function members() {
     return page.evaluate(() => {
@@ -156,7 +129,7 @@ export async function slackWeb(page, { channel }) {
     return result();
   }
 
-  return { toHtml, items, attach, fill, stage, discard, send, count, members, checkAll };
+  return { toHtml, items, attach, fill, stage, discard, members, checkAll };
 }
 
 // 터미널에서 직접 돌릴 때만 미리보기를 찍는다.
