@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+# agent-status 기록에서 블록의 pi 대화 파일을 찾아 끝부분만 읽는다. 대화 파일은 고치지 않는다.
+import json
+import os
+import re
+import sys
+
+STATUS = os.path.expanduser("~/.local/state/dotagents/agent-status")
+TAIL = 1_500_000
+NOW_MAX = 60
+WORKTREE = re.compile(r"/worktrees/([\w.-]+)/([\w.-]+)")
+
+
+def tail(path):
+    with open(path, "rb") as f:
+        size = f.seek(0, 2)
+        f.seek(max(0, size - TAIL))
+        lines = f.read().splitlines()
+    return lines[1:] if size > TAIL else lines
+
+
+def first_line(text):
+    for line in text.splitlines():
+        line = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", line)
+        line = re.sub(r"[*`#>|]+", "", line).strip(" -")
+        if line:
+            return line if len(line) <= NOW_MAX else line[: NOW_MAX - 1] + "…"
+    return None
+
+
+def read(block):
+    with open(os.path.join(STATUS, block.replace("/", "_") + ".json")) as f:
+        session = json.load(f).get("session")
+    now = worktree = None
+    for raw in reversed(tail(session)):
+        if b'"assistant"' not in raw:
+            continue
+        try:
+            message = json.loads(raw).get("message") or {}
+        except ValueError:
+            continue
+        if message.get("role") != "assistant":
+            continue
+        for part in reversed(message.get("content") or []):
+            if part.get("type") == "text" and not now:
+                now = first_line(part.get("text", ""))
+            elif part.get("type") == "toolCall" and not worktree:
+                found = WORKTREE.findall(json.dumps(part.get("arguments"), ensure_ascii=False))
+                worktree = "@".join(found[-1]) if found else None
+        if now and worktree:
+            break
+    return {"now": now, "worktree": worktree}
+
+
+out = {}
+for row in json.load(sys.stdin)["rows"]:
+    fields = {"now": None, "worktree": None}
+    if row.get("host") == "local" and row.get("harness") == "pi":
+        try:
+            fields = read(row["key"].removeprefix("local/"))
+        except (OSError, ValueError, TypeError):
+            pass
+    out[row["key"]] = {"fields": fields}
+json.dump({"contract": 1, "rows": out}, sys.stdout, ensure_ascii=False)

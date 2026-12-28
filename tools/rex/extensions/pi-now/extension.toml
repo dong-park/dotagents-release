@@ -1,0 +1,12 @@
+name = "pi-now"
+contract = 1
+description = "pi 세션이 마지막으로 말한 진행 한 줄과 최근 만진 워크트리를 보인다. 이 기기의 세션만 본다"
+cmd = ["./adapter"]
+every = 5
+timeout = 3
+[[fields]]
+name = "now"
+title = "NOW"
+[[fields]]
+name = "worktree"
+title = "WORKTREE"

@@ -63,7 +63,7 @@ for f in init.lua rexboard.lua; do
   [ "$(readlink "$cfg_dir/$f" || true)" = "$HERE/$f" ] || run ln -s "$HERE/$f" "$cfg_dir/$f"
 done
 
-# 2b. rexboard 설정 — pi 제목을 BRANCH·TASK 칸으로 나누는 확장(extensions/pi-title)을 켠다
+# 2b. rexboard 설정 — pi 세션의 진행 한 줄·워크트리(extensions/pi-now)와 제목의 BRANCH·TASK 칸(extensions/pi-title)을 켠다
 rb_dir="${XDG_CONFIG_HOME:-$HOME/.config}/rexboard"
 run mkdir -p "$rb_dir"
 if [ -e "$rb_dir/config.toml" ] && [ "$(readlink "$rb_dir/config.toml" || true)" != "$HERE/rexboard.toml" ]; then
