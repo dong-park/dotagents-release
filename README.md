@@ -134,7 +134,7 @@ Capy는 개인 드라이브(`~/.capy/drive/user-*`)의 `AGENTS.md`와 `skills/`�
 |---|---|
 | `agent-status` | Rex 블록 안의 pi 상태를 파일에 남긴다. 큐 관제판과 `delegate`가 읽는다 |
 | `auto-compact` | 컨텍스트가 기준을 넘으면 턴 끝에 압축한다 |
-| `background` | 긴 명령을 뒤에서 돌리고 끝나면 알린다. pi-background 0.4.11 사본이다 (MIT) |
+| `background` | 긴 명령을 뒤에서 돌리고 끝나면 알린다. 켜 두는 서버는 일하는 중으로 세지 않는다. pi-background 0.4.11 사본이다 (MIT) |
 | `cc-transcript` | pi 대화 화면을 Claude Code처럼 블록 사이 한 줄로 보여 준다 |
 | `compact-paste` | 붙인 이미지 경로와 긴 글을 짧게 보여 준다 |
 | `hop-arrival` | pi-hop으로 다른 기기에서 넘어온 세션에 안내를 넣는다 |

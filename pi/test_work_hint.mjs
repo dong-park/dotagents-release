@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const RUNNING = Symbol.for("pi-background.running");
+const SERVICES = Symbol.for("pi-background.services");
 
 // 확장을 가짜 pi 에 붙이고 session_start 까지 돌린다. 겹침 창의 옵션과 그리는 부품을 돌려준다.
 async function mount(path = "./extensions/work-hint.ts") {
@@ -54,6 +55,21 @@ test("쉬는 동안 백그라운드 작업이 돌고 입력창이 비었을 때�
     assert.equal(hint.options.visible(80, 24), false);
   } finally {
     delete globalThis[RUNNING];
+    hint.stop();
+  }
+});
+
+test("켜 둔 서버는 도는 작업과 따로 센다", async () => {
+  const hint = await mount();
+  globalThis[RUNNING] = () => 0;
+  globalThis[SERVICES] = () => 1;
+  try {
+    assert.deepEqual(hint.component.render(80), ["서버 1개 켜 둠"]);
+    globalThis[RUNNING] = () => 2;
+    assert.deepEqual(hint.component.render(80), ["백그라운드 작업 2개 도는 중 · 서버 1개 켜 둠"]);
+  } finally {
+    delete globalThis[RUNNING];
+    delete globalThis[SERVICES];
     hint.stop();
   }
 });

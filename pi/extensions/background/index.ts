@@ -13,7 +13,7 @@ import {
 import { Key, type KeyId, matchesKey, stripTerminalSequences, truncateToWidth, type TuiMouseEvent, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { shortCommand } from "./command.ts";
-import { bgStatusSequence, rootStatusSequence } from "./status.ts";
+import { bgStatusSequence, rootStatusSequence, serviceStatusSequence } from "./status.ts";
 
 const TAIL_LINES = 20;
 const SCROLL_LINES = 1000;
@@ -54,6 +54,8 @@ interface Job {
 	group: number;
 	// Started with wake_on, so it may run indefinitely and doesn't hold back the others
 	watched: boolean;
+	// dotagents: 개발 서버·터널처럼 켜 두는 작업. 일하는 중으로 세지 않는다. undefined 면 아직 모른다
+	service?: boolean;
 }
 
 /** Reads up to the last lines from the final TAIL_BYTES of a log file without loading the whole file. */
@@ -205,7 +207,7 @@ export default function (pi: ExtensionAPI) {
 	});
 	const holds = new Map<number, NodeJS.Timeout>();
 	const runningInGroup = (job: Job) =>
-		[...jobs.values()].filter((other) => other !== job && other.group === job.group && other.status === "running" && !other.watched);
+		[...jobs.values()].filter((other) => other !== job && other.group === job.group && other.status === "running" && !other.watched && !other.service);
 	const report = (job: Job, content: string, details: { headline: string; last: string; error: boolean }) => {
 		const others = job.watched ? [] : runningInGroup(job);
 		// Only Pi stops jobs, with bg_kill, so it already knows; the message is added without waking it again
@@ -247,6 +249,8 @@ export default function (pi: ExtensionAPI) {
 			// Once the job has ended, its final message carries the log tail instead
 			if (job.status !== "running") return;
 			wakes++;
+			// dotagents: 기다리던 줄이 나온 뒤에도 돌면 켜 두는 서버로 본다. 이 알림이 여는 턴이 끝날 때 상태에 반영된다
+			job.service ??= true;
 			const capped = wakes === MAX_WAKES ? `\n(Reached ${MAX_WAKES} wake-ups; further matches are ignored, use bg_status to check.)` : "";
 			wake(`Background job ${job.id} output matched /${pattern.source}/ (still running):\n${pending.slice(-TAIL_LINES).join("\n")}${capped}`, {
 				headline: `${job.id} matched /${pattern.source}/`,
@@ -268,6 +272,9 @@ export default function (pi: ExtensionAPI) {
 
 	// One line per running job above the input, with its elapsed time and latest output
 	const running = () => [...jobs.values()].filter((job) => job.status === "running");
+	// dotagents: 끝나기를 기다리는 작업과 켜 두는 서버를 나눈다
+	const working = () => running().filter((job) => !job.service);
+	const services = () => running().filter((job) => job.service);
 	// The top-right panel: running jobs, and finished ones for a few seconds, each as "bg3 (o_o)"
 	const panelJobs = () =>
 		[...jobs.values()].filter((job) => job.status === "running" || (job.ended !== undefined && Date.now() - job.ended < FINISHED_SHOWN_MS));
@@ -310,17 +317,17 @@ export default function (pi: ExtensionAPI) {
 	// dotagents: 턴 밖에서만 루트 기록을 덮는다. 턴 안은 pi 본체가 working 을 보낸다
 	let agentActive = false;
 	let rootHeld = false;
-	const currentJobs = () => running().map((job) => ({ id: job.id, command: shortCommand(job.command, process.cwd()) }));
+	const labels = (list: Job[]) => list.map((job) => ({ id: job.id, command: shortCommand(job.command, process.cwd()) }));
 	const syncRoot = () => {
 		if (!tuiMode || agentActive) return;
-		const now = currentJobs();
+		const now = labels(working());
 		if (now.length === 0 && !rootHeld) return;
 		rootHeld = now.length > 0;
 		process.stdout.write(rootStatusSequence(now));
 	};
 	const reportRunning = () => {
-		const now = currentJobs();
-		const seq = bgStatusSequence(now);
+		const now = labels(working());
+		const seq = bgStatusSequence(now) + serviceStatusSequence(labels(services()));
 		if (seq === lastStatus) return;
 		lastStatus = seq;
 		pi.events.emit("pi-background:running", now.length);
@@ -334,7 +341,10 @@ export default function (pi: ExtensionAPI) {
 	// 본체는 확장의 agent_settled 뒤에 done 을 보내므로 한 박자 늦게 덮는다
 	pi.on("agent_settled", async () => {
 		agentActive = false;
-		setTimeout(syncRoot, 0);
+		setTimeout(() => {
+			reportRunning();
+			syncRoot();
+		}, 0);
 	});
 	const showJobs = () => {
 		reportRunning();
@@ -351,7 +361,8 @@ export default function (pi: ExtensionAPI) {
 	const hinted = new Map<string, () => void>();
 	(globalThis as any)[Symbol.for("pi-background.movable")] = hinted;
 	// How many jobs are running, so pi-goal-loop waits for them before checking a goal
-	(globalThis as any)[Symbol.for("pi-background.running")] = () => running().length;
+	(globalThis as any)[Symbol.for("pi-background.running")] = () => working().length;
+	(globalThis as any)[Symbol.for("pi-background.services")] = () => services().length;
 	(globalThis as any)[Symbol.for("pi-background.moveKey")] = moveKey;
 	let stopMoveKey = () => {};
 	const find = (id: string): Job => {
@@ -401,13 +412,14 @@ export default function (pi: ExtensionAPI) {
 		controller: AbortController,
 		run: (onData: (d: Buffer) => void) => Promise<{ exitCode: number | null }>,
 		earlier?: { started: number; output: Buffer; lastOutput?: number },
+		service?: boolean,
 	) => {
 		const id = `bg${next++}`;
 		const dir = join(tmpdir(), "pi-bg");
 		mkdirSync(dir, { recursive: true });
 		const log = join(dir, `${process.pid}-${id}.log`);
 		const out = createWriteStream(log);
-		const job: Job = { id, command, log, started: earlier?.started ?? Date.now(), controller, status: "running", group: turn, watched: Boolean(pattern) };
+		const job: Job = { id, command, log, started: earlier?.started ?? Date.now(), controller, status: "running", group: turn, watched: Boolean(pattern), service };
 		jobs.set(id, job);
 
 		const watch = pattern ? watcher(job, pattern) : undefined;
@@ -563,6 +575,7 @@ export default function (pi: ExtensionAPI) {
 			"Pass wake_on only when you must act before a bg_run job ends, such as a server becoming ready to test against, or when the user asked to follow its progress. Make it a pattern for that one event, which matches once, not a line the job prints for every item, file, epoch or step. To report a job's result, leave wake_on out: the exit message already brings the exit code and last lines.",
 			"Don't redirect a bg_run command's output to a file (> file, 2>&1, nohup): bg_run already saves all of it to the job's log, and redirecting hides the job's progress from the user and from wake_on. If the output should be kept, tell the user where the job's log is.",
 			"bg_run starts only after the other tool calls in the same reply have finished, so editing a file and starting a job that uses it in one reply is safe.",
+			"Set service: true on a bg_run job that is meant to stay up rather than finish, such as a dev server, Metro, an emulator, a tunnel or a file watcher, so the user's board doesn't show this session as working because of it. Leave it out for builds, tests, deploys and waits.",
 			"Use bg_status to check progress of a bg_run job and bg_kill to stop one.",
 			"Unless the user explicitly asks for that bash command, never wait, poll or sleep in bash (while/until loops with sleep, watch, repeated status checks), not even as part of a larger command; start the wait with bg_run and pass wake_on to be woken when the awaited output appears.",
 			"Unless the user explicitly asks otherwise, start long-running processes (training or evaluation runs, servers, watchers) with bg_run, not with & or nohup in bash followed by sleep.",
@@ -585,6 +598,13 @@ export default function (pi: ExtensionAPI) {
 					description: `Regex; also wake you while the job runs whenever an output line matches, e.g. 'listening on|ready'. Matches within a second are batched; at most ${MAX_WAKES} wake-ups per job.`,
 				}),
 			),
+			service: Type.Optional(
+				Type.Boolean({
+					description:
+						"true: stays up until stopped (dev server, emulator, tunnel, watcher) and doesn't count as work in progress. " +
+						"false: work that will finish. Omitted: counts as work until wake_on matches, then as a service; pass false when wake_on only follows the progress of work that will finish.",
+				}),
+			),
 		}),
 		async execute(_toolCallId, params, _signal, _onUpdate, ctx) {
 			// Models use a job that sleeps first as a timer, to wait for another job, although they're woken when it exits
@@ -602,6 +622,8 @@ export default function (pi: ExtensionAPI) {
 				foreignBash
 					? throughBash(ctx, params.cwd ? `cd '${params.cwd.replace(/'/g, `'\\''`)}' && ${command}` : command, controller.signal, onData)
 					: ops.exec(shellCommandPrefix ? `${shellCommandPrefix}\n${command}` : command, params.cwd ?? ctx.cwd, { onData, signal: controller.signal }),
+				undefined,
+				params.service,
 			);
 			return { content: [{ type: "text", text: `Started ${id}; log: ${log}. You will be notified when it exits.` }], details: { id, log } };
 		},
@@ -877,7 +899,7 @@ export default function (pi: ExtensionAPI) {
 		if (ctx.mode !== "print" && ctx.mode !== "json" && !(ctx.mode === "rpc" && process.env.PI_BACKGROUND_SETTLE_WAIT === "1")) return;
 		const seen = triggerWakes;
 		const until = Date.now() + exitWaitMs();
-		while ((running().some((job) => !job.watched) || ending > 0) && triggerWakes === seen && Date.now() < until) {
+		while ((running().some((job) => !job.watched && !job.service) || ending > 0) && triggerWakes === seen && Date.now() < until) {
 			await new Promise((resolve) => setTimeout(resolve, SETTLE_POLL_MS));
 		}
 	});

@@ -2,6 +2,7 @@
  * work-hint: pi 가 일하는 동안 입력창 위아래 테두리에 밝은 띠 하나가 돌아간다.
  * 위 테두리는 왼쪽에서 오른쪽으로, 아래 테두리는 오른쪽에서 왼쪽으로 흐른다.
  * 쉬는 동안 백그라운드 작업이 돌면 같은 띠가 느리고 흐리게 돌고, 빈 입력창에 회색 한 줄로 개수를 보인다.
+ * 켜 둔 서버는 띠 없이 개수만 보인다.
  */
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 
@@ -13,6 +14,7 @@ const QUIET_CELLS_PER_SEC = 18;
 const PATCHED = Symbol.for("work-hint.border");
 const ANSI = /\x1b\[[0-9;]*m/g;
 const backgroundJobs = (): number => (globalThis as any)[Symbol.for("pi-background.running")]?.() ?? 0;
+const services = (): number => (globalThis as any)[Symbol.for("pi-background.services")]?.() ?? 0;
 
 export default function (pi: ExtensionAPI) {
   let working = false;
@@ -97,7 +99,9 @@ export default function (pi: ExtensionAPI) {
   const show = (ctx: ExtensionContext) => {
     const hint = () => {
       const jobs = backgroundJobs();
-      return ctx.isIdle() && jobs > 0 && ctx.ui.getEditorText() === "" ? `백그라운드 작업 ${jobs}개 도는 중` : "";
+      const servers = services();
+      if (!ctx.isIdle() || ctx.ui.getEditorText() !== "") return "";
+      return [jobs > 0 ? `백그라운드 작업 ${jobs}개 도는 중` : "", servers > 0 ? `서버 ${servers}개 켜 둠` : ""].filter(Boolean).join(" · ");
     };
     // pi-fold 는 겹침 창이 보이는 동안 화면의 kitty 그림을 모두 지운다. 보일 글이 없으면 겹침 창을 숨긴다.
     const options: any = { width: WIDTH, row: 0, col: 0, nonCapturing: true, visible: () => hint() !== "" };

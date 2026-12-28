@@ -1,7 +1,7 @@
 // node --test pi/test_background_status.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bgStatusSequence, rootStatusSequence } from "./extensions/background/status.ts";
+import { bgStatusSequence, rootStatusSequence, serviceStatusSequence } from "./extensions/background/status.ts";
 
 const b64 = (s) => Buffer.from(s, "utf8").toString("base64");
 
@@ -33,4 +33,13 @@ test("턴이 끝나도 작업이 돌면 루트 기록을 working 으로 둔다",
 
 test("작업이 다 끝나면 루트 기록을 done 으로 돌린다", () => {
   assert.equal(rootStatusSequence([]), "\x1b]7501;state=done:app=pi\x1b\\");
+});
+
+test("켜 두는 서버는 id=server 기록을 idle 로 보낸다", () => {
+  const seq = serviceStatusSequence([{ id: "bg3", command: "npm run dev" }]);
+  assert.equal(seq, `\x1b]7501;state=idle:id=server:title=${b64("서버")}:msg=${b64("bg3 · npm run dev")}\x1b\\`);
+});
+
+test("서버가 없으면 server 기록을 지운다", () => {
+  assert.equal(serviceStatusSequence([]), "\x1b]7501;state=clear:id=server\x1b\\");
 });
