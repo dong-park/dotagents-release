@@ -15,8 +15,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { Image, MouseRegion, Text } from "@earendil-works/pi-tui";
+import { deleteKittyImage, getCellDimensions, Image, MouseRegion, Text, TuiAltScreen } from "@earendil-works/pi-tui";
 import { fitSide, IMAGE_BOX, media, type Video, youtubeIds } from "./media.ts";
+import { patchEviction } from "./evict.ts";
 import { ACTIONS, actionsOn, type Button, type Entry, GAP, hit, isLatest, promptBefore, replyBefore } from "./actions.ts";
 import { cells, type Paint, plain, richAnswer } from "./render.ts";
 
@@ -74,6 +75,8 @@ function pngCopy(path: string): string | null {
 
 const imageIds = new Map<string, number>();
 const imageData = new Map<string, string>();
+// 그림을 새로 그리면 pi-tui 가 원본을 터미널로 다시 보낸다. 칸 수가 같으면 그린 줄을 다시 써서 창 폭이 바뀌어도 자리만 옮긴다.
+const imageLines = new Map<string, string[]>();
 
 function drawImage(path: string, cols: number, rows: number): string[] | null {
   const png = pngCopy(path);
@@ -83,13 +86,18 @@ function drawImage(path: string, cols: number, rows: number): string[] | null {
     data = readFileSync(png).toString("base64");
     imageData.set(png, data);
   }
-  const key = `${png}\0${cols}\0${rows}`;
+  const cell = getCellDimensions();
+  const key = `${png}\0${cols}\0${rows}\0${cell.widthPx}x${cell.heightPx}`;
+  const drawn = imageLines.get(key);
+  if (drawn) return [...drawn];
   const img = new Image(data, "image/png", { fallbackColor: (s) => s }, { maxWidthCells: cols, maxHeightCells: rows, imageId: imageIds.get(key) });
   const lines = [...img.render(cols + 2)];
   const id = img.getImageId();
   if (id !== undefined) imageIds.set(key, id);
   // 그림을 못 그리는 터미널이면 pi-tui 가 글 한 줄을 준다. 그때는 마크다운을 그대로 둔다.
-  return lines.length > 1 || lines[0]?.includes("\x1b") ? lines : null;
+  if (lines.length <= 1 && !lines[0]?.includes("\x1b")) return null;
+  imageLines.set(key, lines);
+  return [...lines];
 }
 
 const videoFile = (id: string) => join(CACHE, `yt-${id}.json`);
@@ -185,6 +193,8 @@ function paintOf(theme: Theme | undefined): Paint {
 }
 
 export default function (pi: ExtensionAPI) {
+  patchEviction(TuiAltScreen.prototype, deleteKittyImage);
+
   // 테마를 바꾸면 ui.theme 이 새 객체가 될 수 있어 그릴 때마다 읽는다.
   let ui: { theme?: Theme } | undefined;
 

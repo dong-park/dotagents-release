@@ -39,6 +39,11 @@ type Part = { render(width: number): readonly string[]; invalidate?(): void };
 export function gate(child: Part, show: (width: number) => boolean) {
   return { render: (width: number) => (show(width) ? child.render(width) : []), invalidate: () => child.invalidate?.() };
 }
+
+/** 그림에 넘기는 폭을 max 로 묶는다. Image 는 폭이 바뀌면 원본을 터미널로 다시 보낸다. max 보다 넓은 창끼리는 그림 크기가 같다. */
+export function capped(child: Part, max: number): Part {
+  return { render: (width: number) => child.render(Math.min(width, max)), invalidate: () => child.invalidate?.() };
+}
 type Limit = number | { w: number; h: number; png?: boolean };
 const inlineLimit = (): Limit => ({ ...INLINE_BOX, png: getCapabilities().images === "kitty" });
 const CACHE = join(homedir(), ".cache", "pi-linked-images");
@@ -318,6 +323,24 @@ export function drawnColumns(dims: { widthPx: number; heightPx: number } | null,
   return Math.max(1, Math.min(maxW, Math.ceil((dims.widthPx * scale) / cell.widthPx)));
 }
 
+const KEPT = "__linkedImagesKeepImages";
+type OverlayTui = { hasOverlay?: () => boolean; compositeOverlays?: (...args: unknown[]) => unknown; [KEPT]?: boolean };
+
+/** pi-fold 3.1.4 는 겹침 창이 하나라도 보이면 화면의 그림을 모두 지운다. 「백그라운드 작업 N개 도는 중」 한 줄에도 그림이 사라진다.
+ * pi 본체가 겹친 그림만 숨기므로, 겹침 창을 합치는 동안만 pi-fold 에 창이 없다고 답한다. pi-fold 가 prototype 을 언제 감싸도 되게 인스턴스에 건다. */
+export function keepImages(tui: OverlayTui) {
+  if (tui[KEPT] || typeof tui.hasOverlay !== "function" || typeof tui.compositeOverlays !== "function") return;
+  tui.compositeOverlays = function (this: OverlayTui, ...args: unknown[]) {
+    this.hasOverlay = () => false;
+    try {
+      return Object.getPrototypeOf(this).compositeOverlays.apply(this, args);
+    } finally {
+      delete this.hasOverlay;
+    }
+  };
+  tui[KEPT] = true;
+}
+
 export default function (pi: ExtensionAPI) {
   let cwd = process.cwd();
   pi.on("session_start", async (_event, ctx) => {
@@ -327,6 +350,7 @@ export default function (pi: ExtensionAPI) {
       ctx.ui.setWidget("linked-images-open", (tui) => {
         const t = tui as unknown as Tui;
         hookOpenUrl(t, () => cwd);
+        keepImages(tui as unknown as OverlayTui);
         return { render: () => (hookOpenUrl(t, () => cwd), []), invalidate() {} };
       });
     }
@@ -361,7 +385,7 @@ export default function (pi: ExtensionAPI) {
       }
       const image = new Image(shown.data, shown.mime, { fallbackColor: (s) => theme.fg("dim", s) }, { filename: path, maxWidthCells: MAX_COLS, maxHeightCells: MAX_ROWS });
       const dims = getImageDimensions(shown.data, shown.mime);
-      box.addChild(new MouseRegion(gate(image, (width) => width >= NARROW_COLS), (event) => {
+      box.addChild(new MouseRegion(gate(capped(image, MAX_COLS + 2), (width) => width >= NARROW_COLS), (event) => {
         if (event.type !== "click" || event.button !== "left") return undefined;
         if (event.x >= drawnColumns(dims, event.width) + 1) return undefined;
         openImage(path, sessionImages(cwd));

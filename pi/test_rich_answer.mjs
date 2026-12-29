@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import test from "node:test";
+import { evict, KEEP_BYTES, patchEviction } from "./extensions/rich-answer/evict.ts";
 import { cells, compareCards, drawCompare, headings, parseCompare, richAnswer } from "./extensions/rich-answer/render.ts";
 
 const strip = (s) => s.replace(/\x1b\[[0-9;]*m/g, "");
@@ -299,4 +300,26 @@ test("settings 의 richAnswer.actions 가 false 면 버튼 줄을 끈다", async
   assert.equal(actionsOn({}), true);
   assert.equal(actionsOn({ richAnswer: { actions: true } }), true);
   assert.equal(actionsOn({ richAnswer: { actions: false } }), false);
+});
+
+const shown = (id) => `\x1b_Ga=T,f=100,q=2,C=1,c=60,r=20,i=${id};AAAA\x1b\\`;
+const uploads = (...ids) => new Map(ids.map((id) => [id, { transmissionBytes: 400_000 }]));
+
+test("화면 밖 그림은 오래된 것부터 지우고 보이는 그림은 남긴다", () => {
+  const map = uploads(1, 2, 3, 4, 5);
+  assert.deepEqual(evict(map, ["글", shown(1)], KEEP_BYTES), [2, 3]);
+  assert.deepEqual([...map.keys()], [1, 4, 5]);
+});
+
+test("좁은 창에서는 화면 밖 그림을 모두 지운다. 두 번 걸어도 한 번만 지운다", () => {
+  class Tui {
+    prepareKittyScreen(lines) {
+      return { lines, evictedImageDeletion: "" };
+    }
+  }
+  patchEviction(Tui.prototype, (id) => `x${id};`);
+  patchEviction(Tui.prototype, (id) => `d${id};`);
+  const tui = Object.assign(new Tui(), { terminal: { columns: 49 }, uploadedKittyImages: uploads(1, 2) });
+  assert.equal(tui.prepareKittyScreen(["글"]).evictedImageDeletion, "d1;d2;");
+  assert.equal(tui.uploadedKittyImages.size, 0);
 });

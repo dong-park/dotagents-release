@@ -6,7 +6,7 @@ import { register } from "node:module";
 // pi 밖에서는 @earendil-works/pi-tui 가 없다. 그리는 쪽은 시험하지 않으므로 빈 모듈로 바꾼다.
 const stub = "data:text/javascript," + encodeURIComponent("class X {}; export const Container = X, Image = X, MouseRegion = X, Spacer = X, Text = X; export const getCapabilities = () => ({}), getCellDimensions = () => ({}), getImageDimensions = () => null;");
 register("data:text/javascript," + encodeURIComponent(`export async function resolve(s, c, next) { return s === "@earendil-works/pi-tui" ? { url: ${JSON.stringify(stub)}, shortCircuit: true } : next(s, c); }`));
-const { remoteOpen, viewerArgs, superseded, imageLinks, imageUrlPath, allAppsLocal } = await import("./extensions/linked-images.ts");
+const { remoteOpen, viewerArgs, superseded, imageLinks, imageUrlPath, allAppsLocal, capped } = await import("./extensions/linked-images.ts");
 
 test("Rex 블록 안이면 rex open <경로> 로 주인 화면에 연다. REX_BIN_DIR 의 rex 를 먼저 쓴다", () => {
   assert.deepEqual(remoteOpen("/tmp/a.png", { REX_BLOCK: "block:1", REX_BIN_DIR: "/opt/rex/bin" }), { cmd: "/opt/rex/bin/rex", args: ["open", "/tmp/a.png"] });
@@ -82,4 +82,29 @@ test("60칸보다 좁은 화면에서는 답 아래 그림 대신 글 한 줄만
   assert.deepEqual([wide.render(95), narrow.render(95)], [["그림 줄 1", "그림 줄 2"], []]);
   wide.invalidate();
   assert.equal(cleared, 1);
+});
+
+test("그림에 넘기는 폭은 상한에서 멈춘다. 넓은 창끼리 오가면 같은 폭이라 그림을 다시 보내지 않는다", () => {
+  const seen = [];
+  const image = capped({ render: (w) => (seen.push(w), []) }, 82);
+  for (const w of [239, 117, 82, 70]) image.render(w);
+  assert.deepEqual(seen, [82, 82, 82, 70]);
+});
+
+test("겹침 창이 떠 있어도 그림 줄을 통째로 지우지 않는다", async () => {
+  const { keepImages } = await import("./extensions/linked-images.ts");
+  const image = "\x1b_Ga=T,i=1;AAAA\x1b\\";
+  class Tui {
+    overlay = true;
+    hasOverlay() { return this.overlay; }
+    // pi-fold 의 가드처럼 겹침 창이 보이면 그림 줄을 비운다.
+    compositeOverlays(lines) { return lines.map((l) => (this.hasOverlay() && l.includes("\x1b_G") ? "" : l)); }
+  }
+  const tui = new Tui();
+  assert.deepEqual(tui.compositeOverlays([image]), [""]);
+  keepImages(tui);
+  keepImages(tui);
+  assert.deepEqual(tui.compositeOverlays([image, "글"]), [image, "글"]);
+  assert.equal(tui.hasOverlay(), true);
+  assert.equal(Object.hasOwn(tui, "hasOverlay"), false);
 });
