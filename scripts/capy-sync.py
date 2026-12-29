@@ -8,6 +8,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import sys
 import time
@@ -28,6 +29,11 @@ def find_drive():
     return drives[0] if drives else None
 
 
+def strip_off(text):
+    """꺼 둔 지침(<!-- 큐 꺼 둠 … -->)은 넣지 않는다."""
+    return re.sub(r"^<!-- 큐 꺼 둠\n.*?^-->\n", "", text, flags=re.M | re.S)
+
+
 def wanted(components):
     files = {}
     if "skills" in components:
@@ -39,10 +45,10 @@ def wanted(components):
                 if f.is_file() and not f.is_symlink() and not SKIP.intersection(rel.parts):
                     files[rel.as_posix()] = f.read_bytes()
     if "instructions" in components:
-        parts = [MARKER, (ROOT / "global" / "AGENTS.md").read_text(), (ROOT / "capy" / "capy-notes.md").read_text()]
+        parts = [MARKER, strip_off((ROOT / "global" / "AGENTS.md").read_text()), (ROOT / "capy" / "capy-notes.md").read_text()]
         files["AGENTS.md"] = "\n\n".join(p.strip() for p in parts).encode() + b"\n"
         for name in ("planning.md", "verification.md"):
-            files["rules/" + name] = (ROOT / "rules" / name).read_bytes()
+            files["rules/" + name] = strip_off((ROOT / "rules" / name).read_text()).encode()
     return files
 
 

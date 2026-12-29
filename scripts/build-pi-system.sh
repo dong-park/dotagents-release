@@ -38,15 +38,20 @@ strip_frontmatter() {
   awk 'NR==1 && $0=="---" {f=1; next} f && $0=="---" {f=0; next} !f' "$1"
 }
 
+# 꺼 둔 지침(<!-- 큐 꺼 둠 … -->)은 pi 에 넣지 않는다.
+strip_off() {
+  perl -0pe 's/^<!-- 큐 꺼 둠\n.*?^-->\n//gms' "$1"
+}
+
 build() {
   echo "$MARKER"
   echo
-  cat "$SRC/global/AGENTS.md"
+  strip_off "$SRC/global/AGENTS.md"
   echo
   echo "아래에 planning.md 와 verification.md 원문을 붙였다. ~/.claude/rules/ 를 따로 읽지 않아도 된다."
   for f in rules/planning.md rules/verification.md; do
     echo
-    cat "$SRC/$f"
+    strip_off "$SRC/$f"
   done
   echo
   strip_frontmatter "$SRC/output-styles/easy.md"

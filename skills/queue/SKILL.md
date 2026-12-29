@@ -1,6 +1,7 @@
 ---
 name: queue
 description: 리포마다 스펙 큐(q)에 일을 넣고, 「나에게」 온 결과를 확인하고, 질문에 답한다. 주인이 "큐에 넣어", "스펙으로 만들어서 돌려", "나에게 온 것 보여줘", "그 질문 B로 답해" 같은 말을 할 때 쓴다. 규칙은 planning.md 8절이다.
+disable-model-invocation: true
 ---
 
 # queue

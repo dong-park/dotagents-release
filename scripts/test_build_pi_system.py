@@ -8,6 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 GLOBAL = ROOT / "global" / "AGENTS.md"
 PI_NOTES = ROOT / "pi" / "pi-notes.md"
+OFF = re.compile(r"^<!-- 큐 꺼 둠\n.*?^-->\n", re.M | re.S)
 
 
 class BuildPiSystemTest(unittest.TestCase):
@@ -28,10 +29,18 @@ class BuildPiSystemTest(unittest.TestCase):
         r = self.build()
         self.assertEqual(r.returncode, 0, r.stderr)
         out = (self.pi / "APPEND_SYSTEM.md").read_text()
-        self.assertEqual(out.count(GLOBAL.read_text()), 1)
+        self.assertEqual(out.count(OFF.sub("", GLOBAL.read_text())), 1)
         self.assertEqual(out.count(PI_NOTES.read_text()), 1)
         for heading in re.findall(r"^## .+$", GLOBAL.read_text(), re.M):
             self.assertEqual(out.count(heading + "\n"), 1, heading)
+
+    def test_paused_queue_prompts_are_left_out(self):
+        self.build()
+        out = (self.pi / "APPEND_SYSTEM.md").read_text()
+        for gone in ("큐 꺼 둠", "q add", "q propose", "q watch", "`queue` 스킬"):
+            self.assertNotIn(gone, out)
+        for kept in ("## 8. 보드", "**주간 계획**", "**확인 범위**", "## 되돌리기 어려운 작업은 먼저 묻는다"):
+            self.assertIn(kept, out)
 
     def test_check_passes_after_build(self):
         self.build()
