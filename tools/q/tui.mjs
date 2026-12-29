@@ -336,7 +336,7 @@ const unindent = (l) => l.replace(/^ {2}/, "");
 const prOf = (url) => `PR #${(String(url).match(/\/pull\/(\d+)/) ?? [])[1] ?? "?"}`;
 
 // ---------- 점검 카드 ----------
-// chief 의 글자 카드(skills/chief/scripts/card.py)를 그대로 옮겼다. 같은 JSON 이면 같은 줄이 나온다(시험이 둘을 견준다).
+// chief 의 글자 카드(skills/queue/scripts/card.py)를 그대로 옮겼다. 같은 JSON 이면 같은 줄이 나온다(시험이 둘을 견준다).
 // 모든 줄은 54칸(안 52칸)이고 한글은 2칸이다. 관제판은 결과 카드를 펼치면 카드 판 머리 아래에 「점검」·「판정」 칸으로 그린다(Board.checkLines).
 // 판이 54칸보다 좁으면 카드 폭이 판 폭을 따른다. 40칸 창의 판 폭인 39칸까지다. 좁은 카드는 넘치는 글을 자르지 않고 다음 줄로 접는다.
 export const CARD_W = 54, CARD_MIN = 39;

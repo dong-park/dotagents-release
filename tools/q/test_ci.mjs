@@ -201,7 +201,7 @@ test("chiefCard 는 chief card.py 와 같은 줄을 낸다(한글 폭·선택지
       actions: [{ label: "A로 답하기", primary: true }, { label: "B로 답하기" }] },
     { tag: "점검 · myrepo/080", title: "PR #197 · head d9e6cc9", blocks: [{ name: "물음", options: [{ key: "A", lines: ["하나"] }, { key: "B", lines: ["둘"] }, { key: "C", lines: ["셋"] }] }] },
   ] };
-  const py = execFileSync("python3", [path.join(REPO, "skills/chief/scripts/card.py")], { input: JSON.stringify(data), encoding: "utf8" }).replace(/\n$/, "");
+  const py = execFileSync("python3", [path.join(REPO, "skills/queue/scripts/card.py")], { input: JSON.stringify(data), encoding: "utf8" }).replace(/\n$/, "");
   assert.equal(data.cards.map((c) => chiefCard(c).join("\n")).join("\n\n"), py);
 });
 
