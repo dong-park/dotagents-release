@@ -11,6 +11,8 @@ permissions:
 concurrency: release
 jobs:
   release:
+    # 배포하면 공개 저장소에도 태그가 생긴다. 거기에는 배포 키가 없어 돌면 늘 실패한다.
+    if: github.repository == 'dong-park/dotagents'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

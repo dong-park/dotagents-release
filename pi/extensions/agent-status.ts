@@ -2,8 +2,9 @@
 // dotagents pi/extensions/ 에서 ~/.pi/agent/extensions/ 로 링크된다 (install.sh 구성 요소 pi-config).
 //
 // REX_BLOCK 이 있을 때만 ~/.local/state/dotagents/agent-status/<REX_BLOCK>.json 에
-// {status, at, message, pid, session, turn} 을 쓴다. turn 은 끝낸 턴 수다(막 뜬 idle 과 턴을 마친 idle 을 가른다). 읽는 쪽은 tools/term 이다.
-//   agent_start → working, agent_end → idle, 오류로 끝난 턴 → error(message=오류 글),
+// {status, at, message, pid, session, turn, aborted} 를 쓴다. aborted 는 Esc 로 멈춘 턴이다. turn 은 끝낸 턴 수다(막 뜬 idle 과 턴을 마친 idle 을 가른다). 읽는 쪽은 tools/term 이다.
+// jobs 는 끝나기를 기다리는 백그라운드 작업의 명령들이다. 켜 두는 서버는 없다. idle 인데 jobs 가 있으면 작업이 끝난 뒤 턴이 또 열린다. 읽는 쪽은 tools/side 다.
+//   agent_start → working, agent_settled → idle, 오류로 끝난 턴 → error(message=오류 글). agent_end 는 자동 재시도 전에도 오므로 끝으로 보지 않는다.
 //   ask_user·plan_mode_question 실행 중 → blocked(message=질문 제목), 프로세스 종료 → 파일 삭제.
 // 블록 안에서 띄운 하위 pi(pi-role 등)도 REX_BLOCK 을 물려받는다. 파일 주인이 살아 있는 다른 pid 면 쓰지 않는다.
 // @ts-nocheck
@@ -13,6 +14,9 @@ import os from "node:os";
 import path from "node:path";
 
 const QUESTION_TOOLS = new Set(["ask_user", "plan_mode_question"]);
+
+// 작업이 끝나고 그 결과로 다음 턴이 열리기까지의 틈. 끈 작업은 턴을 열지 않으므로 이만큼만 기다리고 비운다.
+export const HOLD_MS = 3000;
 
 export function statusDir(home = os.homedir()) {
   return path.join(home, ".local", "state", "dotagents", "agent-status");
@@ -64,6 +68,11 @@ export function createAgentStatus({ block = process.env.REX_BLOCK, dir = statusD
   let base = "idle";
   let session = null;
   let turn = 0;
+  let failed = null;
+  let aborted = false;
+  let jobs = [];
+  let hold = null;
+  let shown = null;
 
   function owned() {
     try {
@@ -72,12 +81,13 @@ export function createAgentStatus({ block = process.env.REX_BLOCK, dir = statusD
     } catch { return true; }
   }
 
-  function write(status, message = null) {
+  function write(status, message = null, at = now()) {
+    shown = [status, message, at];
     try {
       if (!owned()) return;
       fs.mkdirSync(dir, { recursive: true });
       const tmp = `${file}.${pid}.tmp`;
-      fs.writeFileSync(tmp, JSON.stringify({ status, at: now(), message, pid, session, turn }));
+      fs.writeFileSync(tmp, JSON.stringify({ status, at, message, pid, session, turn, aborted, jobs }));
       fs.renameSync(tmp, file);
     } catch {}
   }
@@ -86,6 +96,14 @@ export function createAgentStatus({ block = process.env.REX_BLOCK, dir = statusD
     const question = [...pending.values()].at(-1);
     if (question !== undefined) write("blocked", question);
     else write(base);
+  }
+
+  // 작업만 바뀌었으므로 at 은 그 상태가 시작된 때로 둔다.
+  function setJobs(list) {
+    clearTimeout(hold);
+    hold = null;
+    jobs = list;
+    if (shown) write(...shown);
   }
 
   function remove() {
@@ -101,14 +119,24 @@ export function createAgentStatus({ block = process.env.REX_BLOCK, dir = statusD
   return {
     file,
     remove,
-    session_start(_e, ctx) { session = sessionOf(ctx); show(); },
-    agent_start(_e, ctx) { session = sessionOf(ctx); base = "working"; show(); },
+    session_start(_e, ctx) { setJobs([]); session = sessionOf(ctx); show(); },
+    agent_start(_e, ctx) { if (hold) setJobs([]); session = sessionOf(ctx); base = "working"; failed = null; aborted = false; show(); },
     agent_end(e) {
       pending.clear();
+      failed = runError(e?.messages);
+      show();
+    },
+    agent_settled(e) {
       turn++;
-      const err = runError(e?.messages);
-      base = err ? "error" : "idle";
-      write(base, err);
+      aborted = Boolean(e?.aborted);
+      base = failed ? "error" : "idle";
+      write(base, failed);
+    },
+    jobs(list) {
+      const next = (Array.isArray(list) ? list : []).map((job) => String(job?.command ?? "").slice(0, 200));
+      if (next.length || !jobs.length) return setJobs(next);
+      hold ??= setTimeout(() => setJobs([]), HOLD_MS);
+      hold.unref?.();
     },
     tool_execution_start(e) {
       if (!QUESTION_TOOLS.has(e?.toolName) || pending.has(e.toolCallId)) return;
@@ -136,7 +164,8 @@ export default function (pi) {
   pi.on("tool_execution_end", (event) => { asking.delete(event?.toolCallId); });
   pi.on("agent_end", () => { asking.clear(); });
   if (!s) return;
-  for (const name of ["session_start", "agent_start", "agent_end", "tool_execution_start", "tool_execution_end"]) {
+  pi.events?.on("pi-background:jobs", (list) => s.jobs(list));
+  for (const name of ["session_start", "agent_start", "agent_end", "agent_settled", "tool_execution_start", "tool_execution_end"]) {
     pi.on(name, (event, ctx) => s[name](event, ctx));
   }
 }

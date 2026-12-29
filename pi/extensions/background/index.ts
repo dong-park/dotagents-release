@@ -311,7 +311,7 @@ export default function (pi: ExtensionAPI) {
 	let redrawJobs = () => {};
 	let closeJobsPanel = () => {};
 	let ticker: NodeJS.Timeout | undefined;
-	// dotagents: 도는 작업을 터미널 프로그램 상태와 task-title 에 알린다. 바뀐 때만 보낸다
+	// dotagents: 도는 작업을 터미널 프로그램 상태와 task-title, agent-status 에 알린다. 바뀐 때만 보낸다
 	let tuiMode = false;
 	let lastStatus = "";
 	// dotagents: 턴 밖에서만 루트 기록을 덮는다. 턴 안은 pi 본체가 working 을 보낸다
@@ -331,6 +331,7 @@ export default function (pi: ExtensionAPI) {
 		if (seq === lastStatus) return;
 		lastStatus = seq;
 		pi.events.emit("pi-background:running", now.length);
+		pi.events.emit("pi-background:jobs", now);
 		if (tuiMode) process.stdout.write(seq);
 		syncRoot();
 	};
