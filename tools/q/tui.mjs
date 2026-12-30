@@ -122,7 +122,7 @@ const PASTE_START = "\x1b[200~", PASTE_END = "\x1b[201~";
 const overlap = (s, mark) => { for (let k = Math.min(s.length, mark.length - 1); k > 0; k--) if (s.endsWith(mark.slice(0, k))) return k; return 0; };
 export class KeyReader {
   constructor() { this.buf = ""; this.paste = null; }
-  get pending() { return Boolean(this.buf) && this.paste == null; }
+  get pending() { return Boolean(this.buf) && this.paste == null && !/^\x1b\]\d/.test(this.buf); }
   feed(data) {
     const s = this.buf + data, out = [];
     this.buf = "";
@@ -155,7 +155,10 @@ export class KeyReader {
           i += m[0].length;
           continue;
         }
-        if (/^\x1b(\[[0-9;?<]*|O)?$/.test(rest)) { this.buf = rest; break; }
+        // 터미널이 색을 물은 데 답한 것이다. 글자로 흘리면 명령으로 읽힌다. 덜 왔으면 이어서 받는다.
+        const osc = rest.match(/^\x1b\]([^\x07\x1b]*)(?:\x07|\x1b\\)/);
+        if (osc) { out.push({ name: "osc", reply: osc[1] }); i += osc[0].length; continue; }
+        if (/^\x1b(\[[0-9;?<]*|O|\](\d[^\x07\x1b]{0,64}\x1b?)?)?$/.test(rest)) { this.buf = rest; break; }
         out.push({ name: "esc" });
         i++;
         continue;

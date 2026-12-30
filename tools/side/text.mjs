@@ -3,8 +3,17 @@ import { cellWidth, cols, fit, pad } from "../q/tui.mjs";
 export { cellWidth, cols, fit, pad };
 
 const RESET = "\x1b[0m";
-export const S = { bold: "\x1b[1m", dim: "\x1b[2m", red: "\x1b[31m", green: "\x1b[32m", yellow: "\x1b[33m", blue: "\x1b[34m", mag: "\x1b[35m" };
+export const S = { inverse: "\x1b[7m", bold: "\x1b[1m", dim: "\x1b[2m", red: "\x1b[31m", green: "\x1b[32m", yellow: "\x1b[33m", blue: "\x1b[34m", mag: "\x1b[35m" };
 export const paint = (style, s) => (style && s ? style + s + RESET : s);
+// 줄 전체에 배경을 깐다. 줄 안의 색이 끝날 때 배경도 풀리므로 다시 켠다.
+export const ground = (bg, s) => (bg ? bg + s.replaceAll(RESET, RESET + bg) + RESET : s);
+// 터미널 배경색(OSC 11 의 답)에서 고른 줄과 묻는 줄의 색을 만든다. 배경에 글자색 쪽으로 조금 섞어 밝은 터미널과 어두운 터미널에서 모두 옅게 뜬다.
+export function look(reply) {
+  const m = String(reply).match(/^11;rgba?:([0-9a-f]+)\/([0-9a-f]+)\/([0-9a-f]+)/i);
+  if (!m) return null;
+  const rgb = m.slice(1).map((h) => parseInt(h, 16) / (16 ** h.length - 1)), dark = rgb[0] * 0.3 + rgb[1] * 0.59 + rgb[2] * 0.11 < 0.5;
+  return { pick: `\x1b[48;2;${rgb.map((v) => Math.round(255 * (v + ((dark ? 1 : 0) - v) * (dark ? 0.13 : 0.08)))).join(";")}m`, ask: `\x1b[38;5;${dark ? 214 : 166}m`, rest: `\x1b[38;5;${dark ? 94 : 216}m` };
+}
 // 바깥에서 온 글의 제어 문자를 뗀다. 남겨 두면 대화 속 글이 화면을 깨뜨린다.
 export const clean = (s) => String(s ?? "").replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "").replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
   .replace(/\r\n?/g, "\n").replace(/\t/g, "  ").replace(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/g, "");

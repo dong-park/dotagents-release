@@ -1,4 +1,4 @@
-// 카드 한 장은 pi 하나다. 카드 파일, pi 를 띄우고 닫는 일, 상태 읽기를 맡는다. 데스크와 pi 확장이 함께 쓴다.
+// 작업 하나에 pi 하나가 붙는다. 작업 파일, pi 를 띄우고 닫는 일, 상태 읽기를 맡는다. 데스크와 pi 확장이 함께 쓴다.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -37,7 +37,7 @@ export function projectOf(dir) {
   return { key: common, name: path.basename(path.basename(common) === ".git" ? path.dirname(common) : common, ".git") };
 }
 
-// ---------- 카드 파일 ----------
+// ---------- 작업 파일 ----------
 const fileOf = (id) => path.join(CARDS, `${id}.json`);
 export const load = (id) => (/^[\w-]+$/.test(id) ? readJson(fileOf(id)) : null);
 export function save(card) { writeJson(fileOf(card.id), card); return card; }
@@ -48,9 +48,9 @@ export function list(project = null) {
 }
 
 // ---------- pi ----------
-const RULE = "너는 치프가 맡긴 작업 하나를 하는 pi 다. 주인은 이 대화를 오른쪽 데스크에서 열어 직접 말한다. "
+const RULE = "너는 다른 대화에서 맡긴 작업 하나를 하는 pi 다. 사용자는 이 대화를 오른쪽 데스크에서 열어 직접 말한다. "
   + "리포 파일을 고치면 worktree 스킬로 네 워크트리를 만들어 거기서 한다. 커밋과 draft PR 까지 하고 머지와 배포는 하지 않는다. "
-  + "마지막 답은 첫 줄에 결과를 한 문장으로 쓴다. 그 줄이 카드에 보인다. PR 이 있으면 주소를 적는다. 정해 줄 것이 있으면 ask_user 로 묻는다.";
+  + "마지막 답은 첫 줄에 결과를 한 문장으로 쓴다. 그 줄이 데스크에 보인다. PR 이 있으면 주소를 적는다. 정해 줄 것이 있으면 ask_user 로 묻는다.";
 // 뒤에서 pi 를 띄운다. 창에서 바로 떼어 내 탭이 늘지 않게 한다.
 export function launch(card, rexSession, text = null) {
   const block = rex("run", "-s", rexSession, "--focus=false", "--interactive", "--label", card.title.slice(0, 60), "--env", `SIDE_CARD=${card.id}`, "-c", card.cwd, "--json", "--",
@@ -58,7 +58,7 @@ export function launch(card, rexSession, text = null) {
   try { call(rexSession, "session.detach_block", { block_id: block }); } catch {}
   return save({ ...card, block, rex: rexSession, launched: Date.now(), prompted: Boolean(text), done: null, heard: text ?? card.heard });
 }
-// chief 는 맡긴 치프의 pi 세션 id 다. 데스크에서 직접 맡긴 카드에는 없다.
+// chief 는 이 작업을 맡긴 메인 대화의 pi 세션 id 다. 데스크에서 직접 맡긴 작업에는 없다. 저장된 파일이 쓰는 이름이라 그대로 둔다.
 export function start({ title, prompt, cwd, chief = null }, rexSession) {
   const dir = fs.realpathSync(cwd), name = oneLine(title).slice(0, 80);
   if (!name || !String(prompt).trim()) throw new Error("제목과 맡길 말이 있어야 한다");
@@ -67,9 +67,9 @@ export function start({ title, prompt, cwd, chief = null }, rexSession) {
 }
 export const statusOf = (card) => { const s = card.block ? readJson(path.join(STATUS, `${card.block.replaceAll("/", "_")}.json`)) : null; return s && alive(s.pid) ? s : null; };
 const BOOT_MS = 30000;
-// 턴은 끝났지만 뒤에서 도는 작업이 남았다. 작업이 끝나면 pi 가 이어서 답한다. 옛 pi 의 상태 파일에는 jobs 가 없다.
+// 턴은 끝났지만 백그라운드 명령이 남았다. 명령이 끝나면 pi 가 이어서 답한다. 옛 pi 의 상태 파일에는 jobs 가 없다.
 const waiting = (s) => s?.status === "idle" && s.jobs?.length > 0;
-// working 하는 중(뒤에서 도는 작업을 기다리는 중도), ask 묻는 중, error, idle 답을 마침, off 꺼짐, done 끝냄
+// working 하는 중(백그라운드 명령을 기다리는 중도), ask 묻는 중, error, idle 답을 마침, off 꺼짐, done 정리함
 export function stateOf(card, s = statusOf(card), now = Date.now()) {
   if (card.done) return "done";
   const booting = now - card.launched < BOOT_MS;
@@ -80,21 +80,21 @@ export function stateOf(card, s = statusOf(card), now = Date.now()) {
   return s.status;
 }
 export function finish(card) { if (!["off", "done"].includes(stateOf(card))) try { rex("block", "close", "-s", card.rex, card.block); } catch {} return save({ ...card, done: Date.now() }); }
-// 보여 줄 수 있는 카드로 만든다. 꺼진 카드는 같은 대화를 이어서 띄운다. 켜지는 중이면 그대로 둔다. 한 대화에 pi 가 둘 붙으면 대화가 갈라진다.
+// 보여 줄 수 있는 작업으로 만든다. 꺼진 작업은 같은 대화를 이어서 띄운다. 켜지는 중이면 그대로 둔다. 한 대화에 pi 가 둘 붙으면 대화가 갈라진다.
 export function ready(card, session, { status = statusOf(card), go = launch, end = finish } = {}) {
   const state = stateOf(card, status), away = status && card.rex !== session;
   // Rex 는 다른 세션의 칸을 옮겨 오지 못한다. 쉬는 pi 면 닫고 여기서 같은 대화를 잇는다.
-  if (away && state !== "idle") throw new Error("다른 Rex 세션에서 도는 중입니다. x 로 닫은 뒤 끝남에서 열면 여기서 이어집니다");
+  if (away && state !== "idle") throw new Error("Running in another Rex session. Close it with x, then reopen it from DONE");
   if (away) return go(end(card), session);
   return ["off", "done"].includes(state) ? go(card, session) : card;
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // 켜져 있으면 그 pi 의 입력칸에 넣고, 꺼져 있으면 이 말로 이어서 띄운다.
-// 질문 창이 떠 있으면 Enter 가 커서가 놓인 선택지를 확정한다. 답은 주인이 고른다.
-export function refuse(status) { if (status?.status === "blocked") throw new Error("이 카드는 주인에게 묻는 중이다. 답은 주인이 데스크에서 카드를 열어 고른다. 말을 전하지 않았다"); }
+// 질문 창이 떠 있으면 Enter 가 커서가 놓인 선택지를 확정한다. 답은 사용자가 고른다.
+export function refuse(status) { if (status?.status === "blocked") throw new Error("이 작업은 사용자에게 묻는 중이다. 답은 사용자가 데스크에서 작업을 열어 고른다. 말을 전하지 않았다"); }
 export async function say(card, text, rexSession) {
   refuse(statusOf(card));
-  if (stateOf(card) === "working" && !statusOf(card)) throw new Error("이 카드의 pi 가 켜지는 중이다. 30초 뒤에 다시 말한다");
+  if (stateOf(card) === "working" && !statusOf(card)) throw new Error("이 작업의 pi 가 켜지는 중이다. 30초 뒤에 다시 말한다");
   if (!statusOf(card)) return launch(card, rexSession, `${text.startsWith("-") || text.startsWith("@") ? "\n" : ""}${text}`);
   rex("send", "-s", card.rex, "-b", card.block, `\x1b[200~${text.replaceAll("\x1b", "")}\x1b[201~`);
   await sleep(400);
@@ -113,8 +113,8 @@ export function sessionFile(id, root = SESSIONS) {
 }
 const short = (p) => String(p ?? "").replace(HOME, "~").split("/").slice(-2).join("/");
 export function stepOf(name, a = {}) {
-  if (name === "read") return `읽는 중 ${short(a.path)}`;
-  if (name === "edit" || name === "write") return `고치는 중 ${short(a.path)}`;
+  if (name === "read") return `reading ${short(a.path)}`;
+  if (name === "edit" || name === "write") return `editing ${short(a.path)}`;
   if (name === "bash" || name === "bg_run") {
     const line = String(a.command ?? "").split("\n").map((l) => l.trim()).find((l) => l && !l.startsWith("#")) ?? "";
     return `$ ${oneLine(line.replace(/^cd\s+("[^"]*"|\S+)\s*(&&|;)\s*/, ""))}`;
@@ -136,27 +136,27 @@ export function digest(entries) {
       if (c.type === "toolCall" && i > from) { step = stepOf(c.name, c.arguments); open.set(c.id, step); }
     }
   });
-  return { now: [...open.values()].at(-1) ?? (step || "생각하는 중"), said, pr, asked: from < 0 ? "" : textOf(entries[from].message), last };
+  return { now: [...open.values()].at(-1) ?? (step || "thinking"), said, pr, asked: from < 0 ? "" : textOf(entries[from].message), last };
 }
 const seen = new Map();
 export function talkOf(card, root) {
   const f = sessionFile(card.session, root);
-  if (!f) return { now: "여는 중", said: "", pr: null, asked: "", last: null };
+  if (!f) return { now: "opening", said: "", pr: null, asked: "", last: null };
   const size = fs.statSync(f).size, hit = seen.get(f);
   if (hit?.size === size) return hit.data;
   const data = digest(fs.readFileSync(f, "utf8").split("\n").flatMap((l) => { try { return l ? [JSON.parse(l)] : []; } catch { return []; } }));
   seen.set(f, { size, data });
   return data;
 }
-// 화면과 치프가 보는 카드. 큰 기록을 매번 읽지 않게 끝난 카드는 기록을 읽지 않는다.
+// 데스크와 메인 대화에 보이는 작업. 큰 기록을 매번 읽지 않게 정리한 작업은 기록을 읽지 않는다.
 export function viewOf(card) {
   const status = card.done ? null : statusOf(card), state = stateOf(card, status), talk = card.done ? { now: "", said: "", pr: card.pr ?? null } : talkOf(card);
-  return { ...card, state, at: card.done ?? (Date.parse(status?.at) || card.launched), message: status?.message ?? "", aborted: status?.aborted ?? false, ...talk, ...(waiting(status) && { now: `작업 ${status.jobs.length}개를 기다리는 중 · ${oneLine(status.jobs[0])}` }) };
+  return { ...card, state, at: card.done ?? (Date.parse(status?.at) || card.launched), message: status?.message ?? "", aborted: status?.aborted ?? false, ...talk, ...(waiting(status) && { now: `waiting on ${status.jobs.length} job${status.jobs.length > 1 ? "s" : ""} · ${oneLine(status.jobs[0])}` }) };
 }
 
-// ---------- 치프에게 알리기 ----------
-// 치프가 맡긴 카드가 답을 마치거나 멈추면 한 번 알린다. 묻는 카드는 주인이 답하고, 주인이 이어 말했거나 Esc 로 멈춘 카드는 주인이 보고 있으므로 뺀다.
-// 알린 답은 파일에 적는다. 치프를 껐다 켜도 두 번 알리지 않고, 꺼진 사이에 끝난 카드는 켤 때 알린다.
+// ---------- 메인 대화에 알리기 ----------
+// 메인 대화에서 맡긴 작업이 답을 마치거나 멈추면 한 번 알린다. 묻는 작업은 사용자가 답하고, 사용자가 이어 말했거나 Esc 로 멈춘 작업은 사용자가 보고 있으므로 뺀다.
+// 알린 답은 파일에 적는다. 메인 대화를 껐다 켜도 두 번 알리지 않고, 꺼진 사이에 답을 마친 작업은 켤 때 알린다.
 const squash = (s) => String(s ?? "").replace(/\s+/g, "");
 export class Watch {
   constructor(chief, { view = viewOf, all = list, dir = path.join(DIR, "told") } = {}) { Object.assign(this, { chief, view, all, dir, seen: new Map(), sent: new Map() }); }
@@ -176,13 +176,13 @@ export class Watch {
   }
   told(views) { for (const v of views) writeJson(path.join(this.dir, `${v.id}.json`), { last: String(v.last) }); }
 }
-// 보낸 소식이 치프 대화에 들어갔는지 끝까지 본다. 치프가 일하는 중에 보낸 소식은 대기열에 있다가 Esc 나 대기열 비우기로 사라질 수 있다.
+// 보낸 소식이 메인 대화에 들어갔는지 끝까지 본다. 메인 대화가 일하는 중에 보낸 소식은 대기열에 있다가 Esc 나 대기열 비우기로 사라질 수 있다.
 export class News {
   constructor(watch, { send, has }) { Object.assign(this, { watch, send, has, flying: [] }); }
   settle() { const [got, left] = [true, false].map((x) => this.flying.filter((v) => this.has(v) === x)); this.watch.told(got); this.flying = left; }
   tick({ idle, aborted }) {
     this.settle();
-    // 주인이 Esc 로 멈춘 치프는 다시 깨우지 않는다. 대화에만 남긴다.
+    // 사용자가 Esc 로 멈춘 메인 대화는 다시 깨우지 않는다. 대화에만 남긴다.
     if (idle && this.flying.length) this.send(this.flying, !aborted);
     const news = this.watch.poll();
     if (news.length) { this.flying.push(...news); this.send(news, true); }
@@ -190,10 +190,10 @@ export class News {
 }
 const LONG = 6000, WORD = { idle: "답을 마쳤다", error: "오류로 멈췄다", off: "pi 가 꺼졌다" };
 export const headline = (v) => `${v.title} · ${WORD[v.state]}`;
-export const notice = (views) => `맡긴 카드의 소식이다.\n\n${views.map((v) => `## ${v.id} · ${headline(v)}\n${[v.state === "error" ? v.message : "", v.said.length > LONG ? `${v.said.slice(0, LONG)}\n(뒤는 card 의 read 로 본다)` : v.said].filter(Boolean).join("\n\n") || "(답 없음)"}`).join("\n\n")}`;
+export const notice = (views) => `맡긴 작업의 소식이다.\n\n${views.map((v) => `## ${v.id} · ${headline(v)}\n${[v.state === "error" ? v.message : "", v.said.length > LONG ? `${v.said.slice(0, LONG)}\n(뒤는 task 의 read 로 본다)` : v.said].filter(Boolean).join("\n\n") || "(답 없음)"}`).join("\n\n")}`;
 
 // ---------- 오른쪽 자리 ----------
-// 데스크 칸 하나와 카드의 pi 칸이 치프 오른쪽 자리를 번갈아 쓴다. 안 보이는 쪽은 창에서 떼어 두고 계속 돌린다.
+// 데스크 칸 하나와 작업의 pi 칸이 메인 대화 오른쪽 자리를 번갈아 쓴다. 안 보이는 쪽은 창에서 떼어 두고 계속 돌린다.
 export class Stage {
   constructor({ owner, self, session, api = call }) { Object.assign(this, { owner, self, session, api, showing: null }); }
   places() { return placesOf(this.api(this.session, "session.view")); }
@@ -212,7 +212,7 @@ export class Stage {
     const block = this.showing, at = this.places(), here = at.get(block) === at.get(this.owner);
     this.showing = null;
     if (!at.has(this.self)) this.put(this.self, block && here ? block : this.owner);
-    // 다른 창의 데스크가 가져간 카드는 그 창에 둔다.
+    // 다른 창의 데스크가 가져간 작업은 그 창에 둔다.
     if (block && here) this.hide(block);
     this.ratio(this.self, 1 - share);
     if (focus) this.focus(this.self);

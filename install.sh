@@ -682,7 +682,7 @@ if agent_enabled capy; then
 fi
 
 # --- 4b. 명령 (~/.local/bin) ----------------------------------------------------
-# delegate·chief 스킬과 다른 기기의 term run --on 이 term 을 이름만으로 부른다.
+# delegate·queue 스킬과 다른 기기의 term run --on 이 term 을 이름만으로 부른다.
 
 step "4b/5 commands (~/.local/bin)"
 if component_enabled bin; then
