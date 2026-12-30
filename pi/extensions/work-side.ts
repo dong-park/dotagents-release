@@ -21,9 +21,10 @@ export const dialogOpen = (tui: any) => { const f = tui?.getFocusedComponent?.()
 export const ratioOf = (cols: number) => Math.min(50, Math.round((Math.max(46, Math.min(60, Math.round(cols * 0.36))) / cols) * 100));
 
 export default async function (pi: ExtensionAPI) {
-	// Node 는 한 번 읽은 주소를 pi 가 꺼질 때까지 기억한다. 수정 시각을 붙여야 /reload 가 바뀐 cards.mjs 를 읽는다.
+	// 파일 주소로 부르면 Node 가 pi 가 꺼질 때까지 옛 내용을 준다. ?v= 를 붙여도 pi 의 jiti 가 떼어 버린다.
+	// 내용을 주소로 넘겨야 /reload 가 바뀐 cards.mjs 를 읽는다. 그래서 cards.mjs 는 node: 모듈만 불러온다. sourceURL 은 오류에 파일 이름이 나오게 한다.
 	const file = path.join(SIDE, "cards.mjs");
-	const cards: any = await import(`${pathToFileURL(file).href}?v=${fs.statSync(file).mtimeMs}`);
+	const cards: any = await import(`data:text/javascript;base64,${Buffer.from(`${fs.readFileSync(file, "utf8")}\n//# sourceURL=${pathToFileURL(file).href}`).toString("base64")}`);
 	const block = process.env.REX_BLOCK;
 	const locks = () => { try { return fs.readdirSync(cards.DIR).filter((f) => f.endsWith(".json")).flatMap((f) => { try { return [JSON.parse(fs.readFileSync(path.join(cards.DIR, f), "utf8"))]; } catch { return []; } }).filter((l) => cards.alive(l.pid)); } catch { return []; } };
 
