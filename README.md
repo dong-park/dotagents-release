@@ -138,6 +138,7 @@ Capy는 개인 드라이브(`~/.capy/drive/user-*`)의 `AGENTS.md`와 `skills/`�
 | `background` | 긴 명령을 뒤에서 돌리고 끝나면 알린다. 켜 두는 서버는 일하는 중으로 세지 않는다. pi-background 0.4.11 사본이다 (MIT) |
 | `cc-transcript` | pi 대화 화면을 Claude Code처럼 블록 사이 한 줄로 보여 준다 |
 | `compact-paste` | 붙인 이미지 경로와 긴 글을 짧게 보여 준다 |
+| `heavy-slot` | 시험, 타입 검사, 번들, 빌드를 맥 전체에서 동시에 2개까지만 돌리고 나머지는 차례를 기다리게 한다. `HEAVY_SLOTS`로 개수를 바꾼다 |
 | `linked-images` | 답에 링크로 적은 로컬 이미지를 답 아래에 띄운다 |
 | `mermaid-view` | mermaid 블록을 그림으로 보여 준다 |
 | `model-fallback` | 모델 한도에 걸리면 역할의 다음 모델로 잇는다 |
