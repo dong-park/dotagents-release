@@ -13,7 +13,7 @@ import {
 import { Key, type KeyId, matchesKey, stripTerminalSequences, truncateToWidth, type TuiMouseEvent, visibleWidth, wrapTextWithAnsi } from "@earendil-works/pi-tui";
 import { Type } from "typebox";
 import { shortCommand } from "./command.ts";
-import { bgStatusSequence, rootStatusSequence, serviceStatusSequence } from "./status.ts";
+import { bgStatusSequence, createRootStatus, serviceStatusSequence } from "./status.ts";
 
 const TAIL_LINES = 20;
 const SCROLL_LINES = 1000;
@@ -314,17 +314,17 @@ export default function (pi: ExtensionAPI) {
 	// dotagents: 도는 작업을 터미널 프로그램 상태와 task-title, agent-status 에 알린다. 바뀐 때만 보낸다
 	let tuiMode = false;
 	let lastStatus = "";
-	// dotagents: 턴 밖에서만 루트 기록을 덮는다. 턴 안은 pi 본체가 working 을 보낸다
-	let agentActive = false;
-	let rootHeld = false;
+	// dotagents: 턴 밖이고 맡긴 작업이 묻지 않을 때만 루트 기록을 덮는다. 나머지는 pi 본체가 보낸다
+	const root = createRootStatus((seq) => process.stdout.write(seq));
 	const labels = (list: Job[]) => list.map((job) => ({ id: job.id, command: shortCommand(job.command, process.cwd()) }));
 	const syncRoot = () => {
-		if (!tuiMode || agentActive) return;
-		const now = labels(working());
-		if (now.length === 0 && !rootHeld) return;
-		rootHeld = now.length > 0;
-		process.stdout.write(rootStatusSequence(now));
+		if (tuiMode) root.sync(labels(working()));
 	};
+	// dotagents: work-side 가 맡긴 작업의 질문을 띄우고 걷을 때 알린다
+	pi.events.on("work-side:asking", (on) => {
+		root.asking(Boolean(on));
+		if (!on) syncRoot();
+	});
 	const reportRunning = () => {
 		const now = labels(working());
 		const seq = bgStatusSequence(now) + serviceStatusSequence(labels(services()));
@@ -336,12 +336,11 @@ export default function (pi: ExtensionAPI) {
 		syncRoot();
 	};
 	pi.on("agent_start", async () => {
-		agentActive = true;
-		rootHeld = false;
+		root.turn(true);
 	});
 	// 본체는 확장의 agent_settled 뒤에 done 을 보내므로 한 박자 늦게 덮는다
 	pi.on("agent_settled", async () => {
-		agentActive = false;
+		root.turn(false);
 		setTimeout(() => {
 			reportRunning();
 			syncRoot();

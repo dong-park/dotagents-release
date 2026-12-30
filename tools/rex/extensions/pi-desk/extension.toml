@@ -1,0 +1,11 @@
+name = "pi-desk"
+contract = 1
+description = "메인 대화가 데스크에 맡긴 작업 가운데 정리하지 않은 것을 상태별로 센다. 이 기기의 세션만 본다"
+cmd = ["./adapter"]
+every = 5
+timeout = 3
+[[fields]]
+name = "desk"
+title = "DESK"
+# 하는 중 1 · 확인 2 (18칸)와 칸 사이 간격이 들어간다. 정하지 않으면 좁은 화면에서 확인 수가 잘린다
+width = 21

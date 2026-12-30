@@ -188,6 +188,29 @@ export class News {
     if (news.length) { this.flying.push(...news); this.send(news, true); }
   }
 }
+// 메인 대화에서 맡긴 작업이 묻는 말. 묻는 작업이 없으면 null 이다. 먼저 맡긴 작업이 앞에 온다.
+const cut = (s, n) => { const t = [...oneLine(s)]; return t.length > n ? `${t.slice(0, n - 1).join("")}…` : t.join(""); };
+export function askingOf(chief, { all = list, status = statusOf } = {}) {
+  const asks = all().filter((c) => c.chief === chief && !c.done).flatMap((c) => { const s = status(c); return stateOf(c, s) === "ask" ? [`${cut(c.title, 80)} · ${cut(s.message, 120)}`] : []; });
+  return asks.length ? asks[0] + (asks.length > 1 ? ` 외 ${asks.length - 1}개` : "") : null;
+}
+// 묻는 작업이 있으면 메인 대화의 상태를 question 으로 둔다. 바뀔 때만 띄우고 걷는다. 메인 대화를 깨우지 않는다.
+// open(글, 뜬 뒤 부를 것) 은 걷는 함수를 준다. 글이 바뀌면 새것이 뜬 뒤에 옛것을 걷는다. 먼저 걷으면 그 틈에 done 이 나가 본 질문이 새 질문으로 다시 뜬다.
+export class AskStatus {
+  constructor({ read, open, changed }) { Object.assign(this, { read, open, changed, text: null, close: null }); }
+  // dialog 는 메인 대화 자신의 창이 떠 있다는 뜻이다. 나중에 띄운 것이 이기므로 그 창이 닫힐 때까지 띄우지 않는다.
+  sync({ idle, dialog = false }) {
+    const text = idle ? this.read() : null;
+    if (text === this.text || (text && dialog)) return;
+    const old = this.close, first = this.text === null;
+    this.text = text;
+    if (!text) { this.close = null; old(); this.changed(false); return; }
+    if (first) this.changed(true);
+    const close = this.open(text, () => old?.());
+    this.close = () => { old?.(); close(); };
+  }
+  stop() { this.sync({ idle: false }); }
+}
 const LONG = 6000, WORD = { idle: "답을 마쳤다", error: "오류로 멈췄다", off: "pi 가 꺼졌다" };
 export const headline = (v) => `${v.title} · ${WORD[v.state]}`;
 export const notice = (views) => `맡긴 작업의 소식이다.\n\n${views.map((v) => `## ${v.id} · ${headline(v)}\n${[v.state === "error" ? v.message : "", v.said.length > LONG ? `${v.said.slice(0, LONG)}\n(뒤는 task 의 read 로 본다)` : v.said].filter(Boolean).join("\n\n") || "(답 없음)"}`).join("\n\n")}`;
