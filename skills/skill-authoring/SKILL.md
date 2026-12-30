@@ -38,7 +38,7 @@ description: 에이전트 스킬을 만들고, 고치고, 지울 때 지킬 기�
 
 ## 하네스
 
-- 스킬은 `~/.agents/skills`에서 읽는다. 도구 이름은 pi 이름을 쓴다. 예는 `read`, `bash`, `ask_user`, `Monitor`다.
+- 스킬은 `~/.agents/skills`에서 읽는다. 도구 이름은 pi 이름을 쓴다. 예는 `read`, `bash`, `ask_user`, `bg_run`이다.
 - 다른 하네스 전용 기능을 쓰지 않는다. 백그라운드 실행은 `&`나 tmux로 쓴다.
 - 다른 스킬이나 명령을 부르기 전에 그 스킬이 있는지 본다.
 

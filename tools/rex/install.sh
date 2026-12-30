@@ -47,6 +47,8 @@ if [ -n "$cargo_bin" ]; then
   # 링커보다 새 SDK 가 깔려 있으면 cc 가 그것을 골라 링크가 깨진다. Command Line Tools 의 기본 SDK 를 준다.
   clt_sdk=/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk
   if [ -z "${SDKROOT:-}" ] && [ -d "$clt_sdk" ]; then export SDKROOT="$clt_sdk"; fi
+  # git 설정이 GitHub 주소를 SSH 로 바꾸는 기기에서는 cargo 의 내장 git 이 로그인하지 못한다. 깔린 git 으로 받는다.
+  export CARGO_NET_GIT_FETCH_WITH_CLI=true
   run "$cargo_bin" install --quiet --locked --git "$RB_REPO" --rev "$RB_REV" --root "$RB_ROOT" \
     || echo "! rexboard 포크 빌드 실패 — 있던 rexboard 를 그대로 둔다" >&2
 else

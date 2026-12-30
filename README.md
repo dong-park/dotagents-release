@@ -138,11 +138,9 @@ Capy는 개인 드라이브(`~/.capy/drive/user-*`)의 `AGENTS.md`와 `skills/`�
 | `background` | 긴 명령을 뒤에서 돌리고 끝나면 알린다. 켜 두는 서버는 일하는 중으로 세지 않는다. pi-background 0.4.11 사본이다 (MIT) |
 | `cc-transcript` | pi 대화 화면을 Claude Code처럼 블록 사이 한 줄로 보여 준다 |
 | `compact-paste` | 붙인 이미지 경로와 긴 글을 짧게 보여 준다 |
-| `hop-arrival` | pi-hop으로 다른 기기에서 넘어온 세션에 안내를 넣는다 |
 | `linked-images` | 답에 링크로 적은 로컬 이미지를 답 아래에 띄운다 |
 | `mermaid-view` | mermaid 블록을 그림으로 보여 준다 |
 | `model-fallback` | 모델 한도에 걸리면 역할의 다음 모델로 잇는다 |
-| `monitor-tui-only` | pi-cc-monitor 감시 도구를 대화창에서만 켠다 |
 | `pi-sessions` | `bot`이 pi 대화 기록 파일을 찾게 한다 |
 | `plan-graph` | 의존성 그래프 계획을 체크리스트로 그린다 |
 | `provider-limits` | provider 사용 한도를 아래 줄에 띄운다 |

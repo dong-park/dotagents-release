@@ -3,9 +3,7 @@
     "npm:pi-web-access",
     "npm:@eko24ive/pi-ask",
     "npm:pi-zentui",
-    "npm:@notrico/pi-fold",
-    "npm:pi-hop",
-    "npm:pi-cc-monitor"
+    "npm:@notrico/pi-fold"
   ],
   "theme": "light-quiet/dark-quiet",
   "hideThinkingBlock": true,

@@ -15,15 +15,16 @@ import tempfile
 from pathlib import Path
 
 
-# Packages the repo now ships as its own copy under pi/extensions; loading both would register the same tools twice.
-REPLACED = {"npm:pi-background"}
+# Dropped from every machine. pi-background: the repo ships its own copy, and loading both would register the same tools twice.
+# pi-hop, pi-cc-monitor: no longer used, and the extensions that supported them are gone from the repo.
+DROPPED = {"npm:pi-background", "npm:pi-hop", "npm:pi-cc-monitor"}
 
 
 def merge(shared, local):
     out = dict(local)
     for key, value in shared.items():
         if key == "packages":
-            out[key] = list(value) + [p for p in local.get(key, []) if p not in value and p not in REPLACED]
+            out[key] = list(value) + [p for p in local.get(key, []) if p not in value and p not in DROPPED]
         else:
             out[key] = value
     return out

@@ -32,7 +32,7 @@ class PiSettingsSync(unittest.TestCase):
 
     def test_package_the_repo_copies_is_dropped(self):
         self.target.parent.mkdir()
-        self.target.write_text(json.dumps({"packages": ["npm:pi-background", "npm:local-only"]}))
+        self.target.write_text(json.dumps({"packages": ["npm:pi-background", "npm:pi-hop", "npm:pi-cc-monitor", "npm:local-only"]}))
         self.assertEqual(self.run_sync().returncode, 0)
         self.assertEqual(self.read()["packages"], ["npm:a", "npm:b", "npm:local-only"])
 
