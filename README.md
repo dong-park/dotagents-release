@@ -108,6 +108,7 @@ Capy는 개인 드라이브(`~/.capy/drive/user-*`)의 `AGENTS.md`와 `skills/`�
 | `shorts` | 내용을 1~2분 세로 영상으로 만든다 |
 | `skill-authoring` | 스킬을 만들고 고치는 기준이다 |
 | `slack-post` | 이슈 폴더마다 글과 이미지를 슬랙 입력창에 초안으로 넣는다 |
+| `take` | `/skill:take 할 일`로 부르면 그 일을 바로 데스크에 맡긴다 |
 | `ticktick` | 틱틱 할 일을 브라우저로 읽고 고친다 |
 | `voice` | 정해진 인격과 문장 규칙으로 글을 쓴다 |
 | `work-board` | GitHub 보드에 주간 계획과 문서 항목을 쓴다 |
