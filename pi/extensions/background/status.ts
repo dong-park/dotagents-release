@@ -13,13 +13,14 @@ function summary(jobs: { id: string; command: string }[]): string {
 	return (head.length > MSG_CHARS ? `${head.slice(0, MSG_CHARS - 1).join("")}…` : head.join("")) + more;
 }
 
-// rexboard 는 루트 기록만 보고 STATE 를 정한다. 턴이 끝나도 작업이 돌면 루트를 working 으로 덮고, 다 끝나면 done 으로 돌린다.
-export function rootStatusSequence(jobs: { id: string; command: string }[]): string {
+// rexboard 는 루트 기록만 보고 STATE 를 정한다. 턴이 끝나도 명령이나 데스크에 맡긴 작업이 돌면 루트를 working 으로 덮고, 다 끝나면 done 으로 돌린다.
+export function rootStatusSequence(jobs: { id: string; command: string }[], tasks: string[] = []): string {
+	if (jobs.length === 0 && tasks.length > 0) return `\x1b]7501;state=working:app=pi:msg=${b64(`맡긴 작업 · ${clean(tasks[0])}${tasks.length > 1 ? ` 외 ${tasks.length - 1}개` : ""}`)}\x1b\\`;
 	if (jobs.length === 0) return "\x1b]7501;state=done:app=pi\x1b\\";
 	return `\x1b]7501;state=working:app=pi:msg=${b64(`백그라운드 · ${summary(jobs)}`)}\x1b\\`;
 }
 
-// 루트 기록을 언제 덮을지 정한다. 이기는 순서는 메인 대화의 질문 창, 메인 대화의 턴, 맡긴 작업의 질문, 백그라운드 작업, 쉬는 상태다.
+// 루트 기록을 언제 덮을지 정한다. 이기는 순서는 메인 대화의 질문 창, 메인 대화의 턴, 맡긴 작업의 질문, 백그라운드 명령, 하는 중인 맡긴 작업, 쉬는 상태다.
 // 앞의 셋은 pi 본체가 보낸다(작업의 질문은 work-side 가 본체에 맡긴다). 그동안 여기서는 루트를 건드리지 않는다.
 export function createRootStatus(write: (seq: string) => void) {
 	let active = false;
@@ -35,10 +36,11 @@ export function createRootStatus(write: (seq: string) => void) {
 			asking = on;
 			if (on) held = false;
 		},
-		sync(jobs: { id: string; command: string }[]) {
-			if (active || asking || (jobs.length === 0 && !held)) return;
-			held = jobs.length > 0;
-			write(rootStatusSequence(jobs));
+		sync(jobs: { id: string; command: string }[], tasks: string[] = []) {
+			const busy = jobs.length > 0 || tasks.length > 0;
+			if (active || asking || (!busy && !held)) return;
+			held = busy;
+			write(rootStatusSequence(jobs, tasks));
 		},
 	};
 }

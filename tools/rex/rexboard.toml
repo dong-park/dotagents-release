@@ -1,3 +1,4 @@
 [extensions]
-enabled = ["pi-now", "pi-title", "pi-desk"]
+# 보드는 자리가 모자라면 뒤에 적은 확장의 칸부터 숨긴다. 칸이 좁은 창에서도 데스크 작업 수가 남게 pi-desk 를 앞에 둔다.
+enabled = ["pi-desk", "pi-now", "pi-title"]
 dirs = ["~/dotagents/tools/rex/extensions"]

@@ -79,8 +79,20 @@ export default async function (pi: ExtensionAPI) {
 	if (!block) return;
 
 	// 작업이 답을 마치면 메인 대화를 깨운다. 메인 대화가 일하는 중이면 다음 걸음 앞에 끼워 넣는다.
-	let chief = "", timer: any = null, news: any = null, ask: any = null, aborted = false, tui: any;
+	let chief = "", timer: any = null, news: any = null, ask: any = null, aborted = false, failed = false, told: string | null = "[]", quiet = 0, tui: any;
 	const syncAsk = (idle: boolean) => { try { ask?.sync({ idle, dialog: dialogOpen(tui) }); } catch {} };
+	// 하는 중인 작업이 있으면 쉬는 메인 대화도 working 으로 보이게 한다. 상태는 background 확장이 터미널에 쓴다.
+	// 메인 대화가 오류로 멈췄으면 오류가 보여야 하므로 덮지 않는다. 메인 대화 자신의 창이 닫히면 본체가 done 을 보내므로 다시 알린다.
+	const syncWorking = () => {
+		if (dialogOpen(tui)) { told = null; return; }
+		const titles = failed ? [] : cards.workingOf(chief), now = JSON.stringify(titles);
+		if (now === told) { quiet = 0; return; }
+		// 다 끝난 것은 세 번 이어서 볼 때 알린다. 작업의 답은 두 번째에 메인 대화를 깨운다. 그 전에 걷으면 done 이 잠깐 떴다 사라진다.
+		if (!titles.length && !failed && ++quiet < 3) return;
+		quiet = 0;
+		told = now;
+		pi.events.emit("work-side:working", titles);
+	};
 	pi.on("session_start", (_e, ctx) => {
 		chief = ctx.sessionManager.getSessionId();
 		clearInterval(timer);
@@ -110,14 +122,16 @@ export default async function (pi: ExtensionAPI) {
 		timer = setInterval(() => {
 			try { news.tick({ idle: ctx.isIdle(), aborted }); } catch {}
 			syncAsk(ctx.isIdle());
+			try { syncWorking(); } catch {}
 		}, 1500);
 		timer.unref();
 	});
-	pi.on("agent_start", () => { aborted = false; });
+	pi.on("agent_start", () => { aborted = false; failed = false; });
+	pi.on("agent_end", (e: any) => { failed = e.messages?.findLast((m: any) => m.role === "assistant")?.stopReason === "error"; });
 	// agent_start 에서 걷으면 본체가 아직 쉬는 중이라 done 이 한 번 나간다. turn_start 때는 본체가 일하는 중을 안다.
 	pi.on("turn_start", () => syncAsk(false));
-	pi.on("agent_settled", (e: any, ctx: any) => { aborted = Boolean(e.aborted); syncAsk(ctx.isIdle()); });
-	pi.on("session_shutdown", () => { clearInterval(timer); try { ask?.stop(); } catch {} try { news?.settle(); } catch {} });
+	pi.on("agent_settled", (e: any, ctx: any) => { aborted = Boolean(e.aborted); syncAsk(ctx.isIdle()); try { syncWorking(); } catch {} });
+	pi.on("session_shutdown", () => { clearInterval(timer); try { ask?.stop(); } catch {} pi.events.emit("work-side:working", []); try { news?.settle(); } catch {} });
 	pi.registerMessageRenderer("card-news", (message: any, { expanded }: any, theme: any) => new Text(expanded ? String(message.content) : (message.details?.lines ?? []).map((l: string) => theme.fg("dim", `작업 · ${l}`)).join("\n"), 1, 0));
 
 	pi.registerTool({

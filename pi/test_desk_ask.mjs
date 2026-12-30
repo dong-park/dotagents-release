@@ -74,17 +74,18 @@ async function chief(t) {
   return me;
 }
 const Q = (text) => `blocked | question | ${text}`;
+const W = (text) => `working | 맡긴 작업 · ${text}`;
 
-test("작업이 물으면 question 을 한 번 보내고, 풀리면 done 으로 돌린다. 메인 대화를 깨우지 않는다", async (t) => {
+test("작업이 물으면 question 을 한 번 보내고, 풀리면 하는 중으로 돌린다. 메인 대화를 깨우지 않는다", async (t) => {
   const me = await chief(t);
   card("1", "로그인 고치기"); card("2", "남의 일", "other"); card("3", "데스크에서 맡긴 일", null);
   status("2", "blocked", "남의 물음"); status("3", "blocked", "맡긴 이 없는 물음");
-  await me.tick(); assert.deepEqual(me.take(), []);
+  await me.tick(); assert.deepEqual(me.take(), [W("로그인 고치기")]);
   status("1", "blocked", "색은?");
   for (let i = 0; i < 5; i++) await me.tick();
   assert.deepEqual(me.take(), [Q("로그인 고치기 · 색은?")]);
   status("1", "working"); await me.tick(); await me.tick();
-  assert.deepEqual(me.take(), ["done"]);
+  assert.equal(me.take().at(-1), W("로그인 고치기"));
   assert.deepEqual(me.woke, []);
 });
 
@@ -96,7 +97,7 @@ test("여럿이 물으면 외 N개를 붙인다. 수가 바뀌는 동안 done �
   status("1", "blocked", "하나?"); await me.tick();
   assert.deepEqual(me.take(), [Q("나 · 둘?"), Q("나 · 둘? 외 1개"), Q("가 · 하나? 외 2개")]);
   status("1", "working"); status("2", "working"); await me.tick(); assert.deepEqual(me.take(), [Q("다 · 셋?")]);
-  status("3", "working"); await me.tick(); assert.deepEqual(me.take(), ["done"]);
+  status("3", "working"); await me.tick(); assert.equal(me.take().at(-1), W("가 외 2개"));
 });
 
 test("메인 대화가 일하는 중이면 working 이 이기고, 턴이 끝나면 다시 묻는다", async (t) => {
@@ -105,15 +106,15 @@ test("메인 대화가 일하는 중이면 working 이 이기고, 턴이 끝나�
   assert.deepEqual(me.take(), ["working"]);
   await me.end(); await me.tick(); assert.deepEqual(me.take(), [Q("가 · 색은?")]);
   await me.start(); await me.tick(); assert.deepEqual(me.take(), ["working"]);
-  status("1", "working"); await me.end(); await me.tick(); assert.deepEqual(me.take(), ["done"]);
+  status("1", "working"); await me.end(); await me.tick(); assert.equal(me.take().at(-1), W("가"));
 });
 
-test("Esc 나 오류로 멈춘 메인 대화는 물음이 풀리면 그 상태로 돌아간다", async (t) => {
+test("오류로 멈춘 메인 대화는 물음이 풀리면 오류로 돌아간다. 하는 중인 작업이 오류를 덮지 않는다", async (t) => {
   const me = await chief(t);
   card("1", "가"); status("1", "blocked", "색은?");
-  for (const state of ["idle", "error"]) {
-    await me.start(); await me.end(state, state === "idle"); me.take();
-    status("1", "working"); await me.tick(); assert.deepEqual(me.take(), [state]);
+  for (const [state, stopReason] of [["idle", "aborted"], ["error", "error"]]) {
+    await me.start(); await me.emit("agent_end", { messages: [{ role: "assistant", stopReason }] }); await me.end(state, state === "idle"); me.take();
+    status("1", "working"); await me.tick(); assert.deepEqual(me.take(), state === "error" ? ["error"] : ["idle", W("가")]);
     status("1", "blocked", "색은?"); await me.tick();
   }
 });
@@ -127,11 +128,11 @@ test("백그라운드 명령이 도는 중에 물으면 question 이 이기고, 
   status("1", "working"); await me.tick(); assert.equal(me.take().at(-1), `${working} 외 1개`);
 });
 
-test("묻는 사이에 백그라운드 명령이 끝나도 question 이 남고, 풀리면 done 이다", async (t) => {
+test("묻는 사이에 백그라운드 명령이 끝나도 question 이 남고, 풀리면 맡긴 작업이 보인다", async (t) => {
   const me = await chief(t);
   card("1", "가"); await me.start(); await me.job("make"); await me.end(); status("1", "blocked", "색은?"); await me.tick(); me.take();
   jobs[0](); await settle(); await me.tick(); assert.deepEqual(me.take(), []);
-  status("1", "working"); await me.tick(); assert.deepEqual(me.take(), ["done"]);
+  status("1", "working"); await me.tick(); assert.equal(me.take().at(-1), W("가"));
 });
 
 test("메인 대화 자신의 질문 창을 덮지 않는다. 창이 닫히면 작업의 물음이 뜬다", async (t) => {
@@ -144,6 +145,34 @@ test("메인 대화 자신의 질문 창을 덮지 않는다. 창이 닫히면 �
 test("메인 대화를 끄거나 확장을 다시 불러오면 question 을 걷고 더 보내지 않는다", async (t) => {
   const me = await chief(t);
   card("1", "가"); status("1", "blocked", "색은?"); await me.tick(); me.take();
+  await me.emit("session_shutdown"); await me.tick(); assert.deepEqual(me.take(), ["done"]);
+});
+
+test("맡긴 작업이 도는 동안 working 이고, 바뀔 때만 보낸다. 남의 작업은 세지 않는다", async (t) => {
+  const me = await chief(t);
+  card("9", "남의 일", "other"); await me.tick(); assert.deepEqual(me.take(), []);
+  await me.start(); card("1", "가"); await me.tick(); await me.end(); assert.deepEqual(me.take(), ["working", "done", W("가")]);
+  for (let i = 0; i < 4; i++) await me.tick(); assert.deepEqual(me.take(), []);
+  card("2", "나"); await me.tick(); assert.deepEqual(me.take(), [W("가 외 1개")]);
+});
+
+test("작업이 끝나면 답이 메인 대화를 깨운 뒤에 걷는다. 그 사이에 done 이 뜨지 않는다", async (t) => {
+  const me = await chief(t);
+  card("1", "가"); await me.tick(); me.take();
+  status("1", "idle"); await me.tick(); await me.tick();
+  assert.equal(me.woke.length, 1); assert.deepEqual(me.take(), []);
+  await me.start(); await me.tick(); await me.end(); assert.deepEqual(me.take(), ["working", "done"]);
+});
+
+test("백그라운드 명령이 맡긴 작업보다 먼저 보이고, 명령이 끝나면 맡긴 작업이 보인다", async (t) => {
+  const me = await chief(t);
+  card("1", "가"); await me.start(); await me.job("make"); await me.end(); await me.tick(); assert.equal(me.take().at(-1), "working | 백그라운드 · bg1 · make");
+  jobs[0](); await settle(); assert.equal(me.take().at(-1), W("가"));
+});
+
+test("확장을 다시 불러오면 하는 중 표시를 걷는다", async (t) => {
+  const me = await chief(t);
+  card("1", "가"); await me.tick(); me.take();
   await me.emit("session_shutdown"); await me.tick(); assert.deepEqual(me.take(), ["done"]);
 });
 

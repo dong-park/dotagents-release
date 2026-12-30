@@ -318,8 +318,14 @@ export default function (pi: ExtensionAPI) {
 	const root = createRootStatus((seq) => process.stdout.write(seq));
 	const labels = (list: Job[]) => list.map((job) => ({ id: job.id, command: shortCommand(job.command, process.cwd()) }));
 	const syncRoot = () => {
-		if (tuiMode) root.sync(labels(working()));
+		if (tuiMode) root.sync(labels(working()), tasks);
 	};
+	// dotagents: work-side 가 하는 중인 맡긴 작업의 제목을 바뀔 때마다 알린다
+	let tasks: string[] = [];
+	pi.events.on("work-side:working", (titles) => {
+		tasks = titles as string[];
+		syncRoot();
+	});
 	// dotagents: work-side 가 맡긴 작업의 질문을 띄우고 걷을 때 알린다
 	pi.events.on("work-side:asking", (on) => {
 		root.asking(Boolean(on));
