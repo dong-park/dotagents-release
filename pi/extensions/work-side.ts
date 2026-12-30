@@ -138,7 +138,7 @@ export default async function (pi: ExtensionAPI) {
 		name: "task",
 		label: "작업",
 		description: "일을 뒤에서 도는 pi 에게 나눠 맡기고 관리한다. 작업 하나에 pi 하나가 붙는다. start 는 tasks 로 한 번에 여러 개를 맡기고 바로 돌아온다. list 는 이 프로젝트 작업의 상태와 마지막 답 첫 줄, read 는 그 작업의 마지막 답 전문, say 는 그 pi 에게 말하기, done 은 pi 를 닫고 작업을 DONE 으로 정리하기다.",
-		promptSnippet: "일을 뒤에서 도는 pi 에게 나눠 맡기고 오른쪽 데스크에서 관리한다",
+		promptSnippet: "일을 뒤에서 도는 pi 에게 나눠 맡기고 데스크에서 관리한다",
 		promptGuidelines: [
 			"오래 걸리는 일이나 서로 기대지 않는 여러 일은 사용자가 맡기라고 말하지 않아도 task 의 start 로 맡긴다. 맡길지 묻지 않는다. 사용자가 직접 하라고 하면 직접 한다. 서로 기대지 않는 일만 함께 맡긴다. 직접 하는 편이 빠른 작은 일은 맡기지 않는다.",
 			"task start 의 prompt 는 앞 대화를 모르는 사람이 읽는다. 목적, 지금 동작, 바뀐 뒤 동작, 완료 조건, 관련 파일을 그 안에 다 쓴다.",
@@ -168,8 +168,7 @@ export default async function (pi: ExtensionAPI) {
 				// 폴더가 하나라도 없으면 아무것도 맡기지 않는다.
 				const jobs = p.tasks.map((c: any) => { const cwd = path.resolve(ctx.cwd, (c.cwd ?? ".").replace(/^~(?=\/|$)/, process.env.HOME ?? "~")); if (!fs.existsSync(cwd)) throw new Error(`폴더가 없다: ${cwd}`); return { ...c, cwd }; });
 				const made = jobs.map((j: any) => { const c = cards.start({ ...j, chief }, rex); return c.project === project.key ? c : cards.save({ ...c, project: project.key }); });
-				if (ctx.mode === "tui" && !running()) await open(ctx);
-				return done(`맡겼다. 오른쪽 데스크에 보인다.\n${made.map((c: any) => `${c.id} · ${c.title}`).join("\n")}`);
+				return done(`맡겼다. 데스크는 저절로 열리지 않는다. 사용자가 빈 입력칸에서 → 나 /desk 로 연다.\n${made.map((c: any) => `${c.id} · ${c.title}`).join("\n")}`);
 			}
 			const c = p.id && cards.load(p.id);
 			if (!c || c.project !== project.key) throw new Error(`이 프로젝트에 없는 작업이다: ${p.id ?? "(id 없음)"}`);
