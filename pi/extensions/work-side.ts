@@ -21,7 +21,9 @@ export const dialogOpen = (tui: any) => { const f = tui?.getFocusedComponent?.()
 export const ratioOf = (cols: number) => Math.min(50, Math.round((Math.max(46, Math.min(60, Math.round(cols * 0.36))) / cols) * 100));
 
 export default async function (pi: ExtensionAPI) {
-	const cards: any = await import(pathToFileURL(path.join(SIDE, "cards.mjs")).href);
+	// Node 는 한 번 읽은 주소를 pi 가 꺼질 때까지 기억한다. 수정 시각을 붙여야 /reload 가 바뀐 cards.mjs 를 읽는다.
+	const file = path.join(SIDE, "cards.mjs");
+	const cards: any = await import(`${pathToFileURL(file).href}?v=${fs.statSync(file).mtimeMs}`);
 	const block = process.env.REX_BLOCK;
 	const locks = () => { try { return fs.readdirSync(cards.DIR).filter((f) => f.endsWith(".json")).flatMap((f) => { try { return [JSON.parse(fs.readFileSync(path.join(cards.DIR, f), "utf8"))]; } catch { return []; } }).filter((l) => cards.alive(l.pid)); } catch { return []; } };
 
