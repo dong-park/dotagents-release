@@ -54,13 +54,14 @@ const HOW: Record<App, string> = {
 	"T3 Code": "T3 의 `delegate_task` 를 mode async 로 쓴다",
 	"GOAT 2": "`goat_call` 로 path `task.create` 를 mode async 로 부른다",
 };
+const ASKED: Record<App, string> = { "T3 Code": "Desk 의 NEEDS YOU ", "GOAT 2": "대기함이나 작업 목록" };
 const appOf = (env = process.env): App | null => (env.T3_PI_RUNTIME_MODE || env.T3_MCP_URL ? "T3 Code" : env.GOAT_PI_RUNTIME_MODE || env.GOAT_MCP_URL ? "GOAT 2" : null);
 
-// GOAT 는 맡긴 작업인지 환경 변수로 알려 주지 않는다. 작업의 첫 메시지 앞에 붙이는 문구로 안다. 다시 열린 작업도 첫 메시지는 같다.
+// GOAT 는 맡긴 작업인지 환경 변수로 알려 주지 않는다. 작업의 첫 메시지에 붙이는 문구로 안다. 봇이 맡기면 그 앞에 봇 소개가 더 붙는다. 다시 열린 작업도 첫 메시지는 같다.
 export function isGoatTask(branch: any[], prompt: string): boolean {
 	const content = branch.find((e) => e.type === "message" && e.message.role === "user")?.message.content ?? prompt;
 	const first = typeof content === "string" ? content : (content.find((c: any) => c.type === "text")?.text ?? "");
-	return first.startsWith("[GOAT: the agent in GOAT thread ");
+	return /(^|\n)\[GOAT: the agent in GOAT thread "/.test(first);
 }
 
 export function guide(tasks: Record<string, Record<string, string>>, company: string, app: App = "T3 Code"): string | null {
@@ -73,10 +74,10 @@ export function guide(tasks: Record<string, Record<string, string>>, company: st
 
 여기에는 \`task\` 도구와 Rex 가 없다. \`desk\` 와 \`delegate\` 스킬 대신 ${HOW[app]}. 오래 걸리는 일과 서로 기대지 않는 여러 일은 맡긴다. 파일을 고치는 작업은 isolation 을 worktree 로 준다.
 
-- title 은 끝나면 달라지는 것을 25자 안으로 쓴다. 사용자가 Desk 패널에서 이 제목을 본다.
+- title 은 끝나면 달라지는 것을 25자 안으로 쓴다. 사용자가 작업 목록에서 이 제목을 본다. 여러 저장소의 일을 맡기면 저장소 이름을 앞에 쓴다.
 - 모델은 일의 성격으로 고른다. target 의 providerInstanceId 는 지금 대화와 같은 것을 쓴다. 추론 강도를 target.options 로 줄 수 있으면 준다.
 ${rows.join("\n")}
-- 작업이 사용자에게 물으면 대신 답하지 않는다. 사용자가 Desk 의 NEEDS YOU 에서 답한다.`;
+- 작업이 사용자에게 물으면 대신 답하지 않는다. 사용자가 ${ASKED[app]}에서 답한다.`;
 }
 
 export default function (pi: ExtensionAPI) {
