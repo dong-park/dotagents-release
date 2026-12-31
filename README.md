@@ -148,7 +148,7 @@ Capy는 개인 드라이브(`~/.capy/drive/user-*`)의 `AGENTS.md`와 `skills/`�
 | `quote-copy` | 답 속 인용 블록을 클릭하면 그 글만 클립보드에 넣는다. 전체화면 모드에서만 된다 |
 | `rich-answer` | 제목과 비교 카드를 그려 답을 읽기 좋게 보여 준다 |
 | `slack-guard` | 에이전트가 슬랙에 글을 보내지 못하게 막는다. 초안 쓰기와 검색은 된다. 슬랙 API와 웹훅을 부르는 `curl`도 막는다 |
-| `t3-desk` | T3 Code 안의 pi 에만 붙는다. `ask_user` 질문을 T3 Code 화면에 띄우고, 맡길 작업의 모델 표를 알려 준다 |
+| `t3-desk` | T3 Code 와 GOAT 2 안의 pi 에만 붙는다. `ask_user` 질문을 앱 화면에 띄우고, 맡길 작업의 모델 표를 알려 준다 |
 | `task-title` | 터미널 탭 제목에 요청을 띄운다 |
 | `taxi-horse` | 일하는 동안 입력창 위에 택시 미터기 말이 달린다 |
 | `work-hint` | 일하는 동안 입력창 테두리에 띠가 돈다 |

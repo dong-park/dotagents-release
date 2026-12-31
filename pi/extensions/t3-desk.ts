@@ -1,6 +1,6 @@
-// T3 Code 안에서 도는 pi 에만 붙는다. 터미널 pi 는 건드리지 않는다.
-// 하나, ask_user 의 질문을 T3 Code 화면의 선택창으로 띄운다. pi-ask 는 터미널에서만 물을 수 있어 그냥 두면 묻지 못하고 끝난다.
-// 둘, 맡긴 작업은 뒤에서 도는 명령이 끝날 때까지 턴을 끝내지 않는다. 턴이 끝나면 T3 Code 는 작업이 끝난 줄 알고 메인 대화를 깨운다.
+// T3 Code 나 GOAT 2 안에서 도는 pi 에만 붙는다. 터미널 pi 는 건드리지 않는다.
+// 하나, ask_user 의 질문을 앱 화면의 선택창으로 띄운다. pi-ask 는 터미널에서만 물을 수 있어 그냥 두면 묻지 못하고 끝난다.
+// 둘, 맡긴 작업은 뒤에서 도는 명령이 끝날 때까지 턴을 끝내지 않는다. 턴이 끝나면 앱은 작업이 끝난 줄 알고 메인 대화를 깨운다.
 // 셋, 맡기는 작업의 모델을 일의 성격으로 고르게 pi/model-roles.json 의 tasks 표를 알려 준다.
 import fs from "node:fs";
 import path from "node:path";
@@ -49,15 +49,29 @@ export async function askAll(questions: Question[], select: Select): Promise<str
 	return lines.join("\n");
 }
 
-export function guide(tasks: Record<string, Record<string, string>>, company: string): string | null {
+type App = "T3 Code" | "GOAT 2";
+const HOW: Record<App, string> = {
+	"T3 Code": "T3 의 `delegate_task` 를 mode async 로 쓴다",
+	"GOAT 2": "`goat_call` 로 path `task.create` 를 mode async 로 부른다",
+};
+const appOf = (env = process.env): App | null => (env.T3_PI_RUNTIME_MODE || env.T3_MCP_URL ? "T3 Code" : env.GOAT_PI_RUNTIME_MODE || env.GOAT_MCP_URL ? "GOAT 2" : null);
+
+// GOAT 는 맡긴 작업인지 환경 변수로 알려 주지 않는다. 작업의 첫 메시지 앞에 붙이는 문구로 안다. 다시 열린 작업도 첫 메시지는 같다.
+export function isGoatTask(branch: any[], prompt: string): boolean {
+	const content = branch.find((e) => e.type === "message" && e.message.role === "user")?.message.content ?? prompt;
+	const first = typeof content === "string" ? content : (content.find((c: any) => c.type === "text")?.text ?? "");
+	return first.startsWith("[GOAT: the agent in GOAT thread ");
+}
+
+export function guide(tasks: Record<string, Record<string, string>>, company: string, app: App = "T3 Code"): string | null {
 	const rows = Object.entries(tasks).flatMap(([work, row]) => {
 		const [, model, thinking] = row[company]?.match(/^(.+):([a-z]+)$/) ?? [];
 		return model && WHEN[work] ? [`- ${work}: ${WHEN[work]} → model \`${model}\`, 추론 강도 ${thinking}`] : [];
 	});
 	if (!rows.length) return null;
-	return `## T3 Code 에서 작업 맡기기
+	return `## ${app} 에서 작업 맡기기
 
-여기에는 \`task\` 도구와 Rex 가 없다. \`desk\` 와 \`delegate\` 스킬 대신 T3 의 \`delegate_task\` 를 mode async 로 쓴다. 오래 걸리는 일과 서로 기대지 않는 여러 일은 맡긴다. 파일을 고치는 작업은 isolation 을 worktree 로 준다.
+여기에는 \`task\` 도구와 Rex 가 없다. \`desk\` 와 \`delegate\` 스킬 대신 ${HOW[app]}. 오래 걸리는 일과 서로 기대지 않는 여러 일은 맡긴다. 파일을 고치는 작업은 isolation 을 worktree 로 준다.
 
 - title 은 끝나면 달라지는 것을 25자 안으로 쓴다. 사용자가 Desk 패널에서 이 제목을 본다.
 - 모델은 일의 성격으로 고른다. target 의 providerInstanceId 는 지금 대화와 같은 것을 쓴다. 추론 강도를 target.options 로 줄 수 있으면 준다.
@@ -66,7 +80,8 @@ ${rows.join("\n")}
 }
 
 export default function (pi: ExtensionAPI) {
-	if (!process.env.T3_PI_RUNTIME_MODE && !process.env.T3_MCP_URL) return;
+	const app = appOf();
+	if (!app) return;
 	// background 확장이 읽는다. 메인 대화는 사용자가 이어 말할 수 있어야 하므로 기다리지 않는다.
 	if (process.env.T3CODE_THREAD_ID?.startsWith("thread:delegated-task:")) process.env.PI_BACKGROUND_SETTLE_WAIT = "1";
 	pi.on("tool_result", async (event: any, ctx: any) => {
@@ -75,10 +90,11 @@ export default function (pi: ExtensionAPI) {
 		return { content: [{ type: "text", text }], isError: false };
 	});
 	pi.on("before_agent_start", async (event: any, ctx: any) => {
+		if (app === "GOAT 2" && isGoatTask(ctx.sessionManager.getBranch(), event.prompt)) process.env.PI_BACKGROUND_SETTLE_WAIT = "1";
 		if (!ctx.model) return;
 		const core: any = await import(pathToFileURL(path.join(here, "model-fallback/core.mjs")).href);
 		const { tasks } = JSON.parse(fs.readFileSync(core.rolesPath(), "utf8"));
-		const text = tasks && guide(tasks, core.companyOf(`${ctx.model.provider}/${ctx.model.id}`));
+		const text = tasks && guide(tasks, core.companyOf(`${ctx.model.provider}/${ctx.model.id}`), app);
 		if (text) return { systemPrompt: `${event.systemPrompt}\n\n${text}` };
 	});
 }

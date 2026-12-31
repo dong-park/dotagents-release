@@ -3,11 +3,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const { default: t3Desk, askAll, guide } = await import("./extensions/t3-desk.ts");
+const { default: t3Desk, askAll, guide, isGoatTask } = await import("./extensions/t3-desk.ts");
 const options = [{ value: "a", label: "사과", recommended: true }, { value: "b", label: "배", description: "시원하다" }];
 const answers = (...list) => { const seen = []; return { seen, select: async (title, lines) => { seen.push([title, lines]); return list.shift(); } }; };
 const hooks = (env) => {
-  delete process.env.T3_PI_RUNTIME_MODE; delete process.env.T3_MCP_URL; delete process.env.T3CODE_THREAD_ID; delete process.env.PI_BACKGROUND_SETTLE_WAIT; Object.assign(process.env, env);
+  delete process.env.GOAT_PI_RUNTIME_MODE; delete process.env.GOAT_MCP_URL; delete process.env.T3_PI_RUNTIME_MODE; delete process.env.T3_MCP_URL; delete process.env.T3CODE_THREAD_ID; delete process.env.PI_BACKGROUND_SETTLE_WAIT; Object.assign(process.env, env);
   const on = {}; t3Desk({ on: (name, f) => (on[name] = f) }); return on;
 };
 
@@ -46,4 +46,16 @@ test("T3 Code 안에서 묻지 못한 ask_user 만 다시 묻는다", async () =
 test("맡긴 작업만 뒤에서 도는 명령을 기다린다", () => {
   hooks({ T3_MCP_URL: "http://x", T3CODE_THREAD_ID: "thread:delegated-task:1" }); assert.equal(process.env.PI_BACKGROUND_SETTLE_WAIT, "1");
   hooks({ T3_MCP_URL: "http://x", T3CODE_THREAD_ID: "mcp:1" }); assert.equal(process.env.PI_BACKGROUND_SETTLE_WAIT, undefined);
+});
+test("GOAT 2 에서는 부모 대화가 보낸 첫 메시지로 맡긴 작업을 알아본다", async () => {
+  const task = '[GOAT: the agent in GOAT thread "thr_1" sent this message, not the user.] 할 일', user = (text) => ({ type: "message", message: { role: "user", content: [{ type: "text", text }] } });
+  assert.equal(isGoatTask([], task), true);
+  assert.equal(isGoatTask([user(task), user("이어서")], "이어서"), true);
+  assert.equal(isGoatTask([user("안녕")], task), false);
+  const ctx = (branch) => ({ model: { provider: "anthropic", id: "claude-opus-5-6" }, sessionManager: { getBranch: () => branch } });
+  const on = hooks({ GOAT_MCP_URL: "http://x" });
+  assert.match((await on.before_agent_start({ systemPrompt: "앞", prompt: "안녕" }, ctx([]))).systemPrompt, /## GOAT 2 에서[^]*task\.create/);
+  assert.equal(process.env.PI_BACKGROUND_SETTLE_WAIT, undefined);
+  await on.before_agent_start({ systemPrompt: "앞", prompt: task }, ctx([]));
+  assert.equal(process.env.PI_BACKGROUND_SETTLE_WAIT, "1");
 });
