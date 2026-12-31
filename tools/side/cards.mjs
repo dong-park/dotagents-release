@@ -51,19 +51,22 @@ export function list(project = null) {
 const RULE = "너는 다른 대화에서 맡긴 작업 하나를 하는 pi 다. 사용자는 이 대화를 오른쪽 데스크에서 열어 직접 말한다. "
   + "리포 파일을 고치면 worktree 스킬로 네 워크트리를 만들어 거기서 한다. 커밋과 draft PR 까지 하고 머지와 배포는 하지 않는다. "
   + "마지막 답은 첫 줄에 결과를 한 문장으로 쓴다. 그 줄이 데스크에 보인다. PR 이 있으면 주소를 적는다. 정해 줄 것이 있으면 ask_user 로 묻는다.";
+// 처음 띄울 때만 모델을 준다. 대화가 있으면 pi 가 거기 적힌 모델과 강도를 잇는다. 그때 또 주면 사용자가 /model 로 바꾼 것을 덮는다.
+const modelArgs = (card) => (card.model && !sessionFile(card.session) ? ["--model", card.model, ...(card.thinking ? ["--thinking", card.thinking] : [])] : []);
 // 뒤에서 pi 를 띄운다. 창에서 바로 떼어 내 탭이 늘지 않게 한다.
 export function launch(card, rexSession, text = null) {
   const block = rex("run", "-s", rexSession, "--focus=false", "--interactive", "--label", card.title.slice(0, 60), "--env", `SIDE_CARD=${card.id}`, "-c", card.cwd, "--json", "--",
-    "pi", "--session-id", card.session, "--name", card.title, "--append-system-prompt", RULE, ...(text ? [text] : [])).block_ids[0];
+    "pi", "--session-id", card.session, "--name", card.title, "--append-system-prompt", RULE, ...modelArgs(card), ...(text ? [text] : [])).block_ids[0];
   try { call(rexSession, "session.detach_block", { block_id: block }); } catch {}
   return save({ ...card, block, rex: rexSession, launched: Date.now(), prompted: Boolean(text), done: null, heard: text ?? card.heard });
 }
 // chief 는 이 작업을 맡긴 메인 대화의 pi 세션 id 다. 데스크에서 직접 맡긴 작업에는 없다. 저장된 파일이 쓰는 이름이라 그대로 둔다.
-export function start({ title, prompt, cwd, chief = null }, rexSession) {
+// work 는 일의 성격, model 과 thinking 은 그에 맞춰 고른 값이다. 없으면 pi 기본 모델로 뜬다.
+export function start({ title, prompt, cwd, chief = null, work, model, thinking }, rexSession) {
   const dir = fs.realpathSync(cwd), name = oneLine(title).slice(0, 80);
   if (!name || !String(prompt).trim()) throw new Error("제목과 맡길 말이 있어야 한다");
   // 맡길 말이 - 나 @ 로 시작하면 pi 가 옵션이나 파일로 읽는다. 제목을 앞에 둔다.
-  return launch({ id: crypto.randomUUID().slice(0, 8), session: crypto.randomUUID(), title: name, prompt: String(prompt), cwd: dir, project: projectOf(dir).key, chief, created: Date.now() }, rexSession, `[${name}]\n\n${prompt}`);
+  return launch({ id: crypto.randomUUID().slice(0, 8), session: crypto.randomUUID(), title: name, prompt: String(prompt), cwd: dir, project: projectOf(dir).key, chief, work, model, thinking, created: Date.now() }, rexSession, `[${name}]\n\n${prompt}`);
 }
 export const statusOf = (card) => { const s = card.block ? readJson(path.join(STATUS, `${card.block.replaceAll("/", "_")}.json`)) : null; return s && alive(s.pid) ? s : null; };
 const BOOT_MS = 30000;

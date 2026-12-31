@@ -5,12 +5,19 @@
     "모델은 provider/id:thinking. default 는 그 기기 pi 설정의 기본 모델이다.",
     "otherCompany 역할은 작성 모델과 같은 회사 모델을 건너뛴다.",
     "쓸 모델이 없으면 해제가 waitMinutes 안일 때만 기다린다. 해제 시각을 모르는 한도는 holdMinutes 동안 건너뛴다.",
+    "tasks: 메인 대화가 task 도구로 맡기는 작업의 모델. 일의 성격(work)마다 회사별로 하나다. 읽는 곳은 pi 확장 work-side 뿐이고 한도에 걸려도 넘어가지 않는다.",
     "providerPackages: 확장으로 들어오는 provider 의 pi 패키지. pi-role 이 --no-extensions 로 부를 때 이 패키지는 다시 건다."
   ],
   "waitMinutes": 30,
   "holdMinutes": 60,
   "otherCompany": ["review", "review-fast"],
   "providerPackages": { "devin": "@buyong/pi-devin" },
+  "tasks": {
+    "find": { "anthropic": "anthropic/claude-haiku-5-5:medium", "openai": "openai-codex/gpt-6-luna:medium" },
+    "build": { "anthropic": "anthropic/claude-sonnet-5-6:medium", "openai": "openai-codex/gpt-6.1-terra:medium" },
+    "risky-build": { "anthropic": "anthropic/claude-opus-5-6:medium", "openai": "openai-codex/gpt-6.2-sol:medium" },
+    "judge": { "anthropic": "anthropic/claude-opus-5-6:high", "openai": "openai-codex/gpt-6.2-sol:high" }
+  },
   "roles": {
     "q-worker": ["default", "anthropic/claude-opus-5-5:xhigh", "devin/claude-opus-5-5:xhigh", "openai-codex/gpt-6.2-sol:xhigh"],
     "q-checker": ["default", "anthropic/claude-opus-5-5:xhigh", "devin/claude-opus-5-5:xhigh", "openai-codex/gpt-6.2-sol:xhigh"],
