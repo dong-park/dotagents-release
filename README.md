@@ -89,7 +89,7 @@ Capy는 개인 드라이브(`~/.capy/drive/user-*`)의 `AGENTS.md`와 `skills/`�
 |---|---|
 | `skills/` | 스킬 14개. `npx skills add`도 이 폴더를 읽는다 |
 | `global/AGENTS.md`, `rules/`, `output-styles/` | 전역 작업 원칙, 계획·검증 규칙, 문장 규칙 |
-| `pi/` | pi 확장 20개, 테마, 설정 공통값, `pi-role` |
+| `pi/` | pi 확장 21개, 테마, 설정 공통값, `pi-role` |
 | `tools/` | `q`, `q2`, `term`, `bot` 같은 명령과 선택 도구 |
 | `hooks/` | Claude Code 상태 줄, 서브에이전트 화법 |
 | `scripts/` | 설치가 부르는 동기화 스크립트와 시험 |
@@ -149,6 +149,7 @@ Capy는 개인 드라이브(`~/.capy/drive/user-*`)의 `AGENTS.md`와 `skills/`�
 | `provider-limits` | provider 사용 한도를 아래 줄에 띄운다 |
 | `quote-copy` | 답 속 인용 블록을 클릭하면 그 글만 클립보드에 넣는다. 전체화면 모드에서만 된다 |
 | `rich-answer` | 제목과 비교 카드를 그려 답을 읽기 좋게 보여 준다 |
+| `secret-input` | 비밀번호와 토큰을 가려진 창으로 받아 macOS 키체인에 넣는다. 모델에는 이름만 준다. 저장한 값이 명령 결과에 나오면 `[secret:이름]`으로 가린다. `/secret list`, `/secret set`, `/secret delete`로 다룬다. 맥에서만 된다 |
 | `slack-guard` | 에이전트가 슬랙에 글을 보내지 못하게 막는다. 초안 쓰기와 검색은 된다. 슬랙 API와 웹훅을 부르는 `curl`도 막는다 |
 | `task-title` | 터미널 탭 제목에 요청을 띄운다 |
 | `taxi-horse` | 일하는 동안 입력창 위에 택시 미터기 말이 달린다 |

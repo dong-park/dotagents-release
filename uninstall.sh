@@ -46,7 +46,7 @@ PI_DIR="${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}"
 # install.sh 의 PI_LINKS 와 같은 목록이다.
 # install.sh 의 BIN_LINKS 와 같은 목록이다.
 BIN_LINKS="tools/dotagents/dotagents tools/term/term tools/q2/q2 tools/q2/q2d"
-PI_LINKS="themes zentui.json extensions/eko24ive-pi-ask.json extensions/linked-images.ts extensions/mermaid-view extensions/rich-answer extensions/quote-copy.ts extensions/compact-paste.ts extensions/auto-compact.ts extensions/provider-limits.ts extensions/cc-transcript.ts extensions/task-title.ts extensions/work-hint.ts extensions/work-side.ts extensions/plan-graph.ts extensions/agent-status.ts extensions/pi-sessions.ts extensions/model-fallback extensions/background extensions/slack-guard extensions/heavy-slot extensions/lean-start.ts extensions/doze.ts bin/pi-role auto-compact.json"
+PI_LINKS="themes zentui.json extensions/eko24ive-pi-ask.json extensions/linked-images.ts extensions/mermaid-view extensions/rich-answer extensions/quote-copy.ts extensions/compact-paste.ts extensions/auto-compact.ts extensions/provider-limits.ts extensions/cc-transcript.ts extensions/task-title.ts extensions/work-hint.ts extensions/work-side.ts extensions/plan-graph.ts extensions/agent-status.ts extensions/pi-sessions.ts extensions/model-fallback extensions/background extensions/slack-guard extensions/heavy-slot extensions/lean-start.ts extensions/doze.ts extensions/secret-input.ts bin/pi-role auto-compact.json"
 PI_MARKER="<!-- dotagents 생성 파일: scripts/build-pi-system.sh 가 만든다. 직접 고치지 않는다. -->"
 
 # install.sh의 AGENT_ROWS와 같은 표다. 에이전트를 더하면 두 곳에 같이 적는다.
