@@ -99,6 +99,7 @@ export default async function (pi: ExtensionAPI) {
 
 	// 작업이 답을 마치면 메인 대화를 깨운다. 메인 대화가 일하는 중이면 다음 걸음 앞에 끼워 넣는다.
 	let chief = "", timer: any = null, news: any = null, ask: any = null, aborted = false, failed = false, told: string | null = "[]", quiet = 0, tui: any;
+	(globalThis as any)[Symbol.for("work-side.unsettled")] = () => cards.unsettled(chief);
 	const syncAsk = (idle: boolean) => { try { ask?.sync({ idle, dialog: dialogOpen(tui) }); } catch {} };
 	// 하는 중인 작업이 있으면 쉬는 메인 대화도 working 으로 보이게 한다. 상태는 background 확장이 터미널에 쓴다.
 	// 메인 대화가 오류로 멈췄으면 오류가 보여야 하므로 덮지 않는다. 메인 대화 자신의 창이 닫히면 본체가 done 을 보내므로 다시 알린다.

@@ -14,7 +14,7 @@ const report = (block, s) => { const d = path.join(tmp, "user/.local/state/dotag
 const { Panel, columnOf } = await import("./panel.mjs");
 const { cols, look } = await import("./text.mjs");
 const { KeyReader } = await import("../q/tui.mjs");
-const { Stage, digest, list, load, projectOf, save, sessionFile, stateOf, stepOf, viewOf, Watch, News, notice, refuse, ready } = await import("./cards.mjs");
+const { Stage, digest, list, load, projectOf, save, sessionFile, stateOf, stepOf, unsettled, viewOf, Watch, News, notice, refuse, ready } = await import("./cards.mjs");
 
 const strip = (s) => s.replace(/\x1b\[[0-9;]*m/g, "");
 function make(cards, size = {}) {
@@ -249,6 +249,16 @@ test("배경색의 답은 키로 읽지 않고, 끊겨 와도 잇는다. 고른 
   assert.deepEqual([...keys.feed("\x1b"), ...keys.flush()], [{ name: "esc" }]);
 });
 
+test("일하거나 묻는 작업, 아직 전하지 않은 소식이 있으면 메인 대화를 재우지 않는다", () => {
+  const dir = path.join(tmp, "unsettled"), ask = (c) => unsettled("me", { all: () => [{ id: "u", chief: "me", last: "m1", ...c }], view: (x) => x, dir });
+  for (const state of ["working", "ask", "idle", "error", "off"]) assert.equal(ask({ state }), true, state);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "u.json"), '{"last":"m1"}');
+  assert.deepEqual(["working", "ask", "idle", "error", "off"].map((state) => ask({ state })), [true, true, false, false, false]);
+  assert.equal(ask({ state: "idle", last: "m2" }), true, "새 답");
+  assert.equal(ask({ state: "working", chief: "other" }), false);
+  assert.equal(ask({ state: "idle", last: "m2", done: 1 }), false);
+});
 test("영어 화면과 움직임: 스피너, 묻는 띠의 깜빡임, 막 답이 온 작업의 빛. 움직일 것이 없거나 적는 중이면 다시 그리지 않는다", () => {
   const p = make([{ id: "1", title: "하는 일", state: "working", now: "$ npm test" }, { id: "2", title: "묻는 일", state: "ask", message: "색은?" }]), raw = (t) => p.frame(t).rows.join("\n");
   assert.match(strip(raw(0)), / DESK +시험 +2 open +● 1 need you/); assert.match(strip(raw(0)), /n new · x done · \/ find +q close/);

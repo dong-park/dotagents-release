@@ -199,6 +199,12 @@ export function askingOf(chief, { all = list, status = statusOf } = {}) {
 }
 // 메인 대화에서 맡긴 작업 가운데 하는 중인 것의 제목. 먼저 맡긴 작업이 앞에 온다.
 export const workingOf = (chief, { all = list, status = statusOf } = {}) => all().filter((c) => c.chief === chief && !c.done && stateOf(c, status(c)) === "working").map((c) => cut(c.title, 80));
+// 맡긴 작업이 일하거나 묻거나, 메인 대화에 아직 전하지 않은 소식이 있다. doze 확장이 메인 대화를 재워도 되는지 볼 때 쓴다.
+export const unsettled = (chief, { all = list, view = viewOf, dir = path.join(DIR, "told") } = {}) => all().some((c) => {
+  if (c.chief !== chief || c.done) return false;
+  const v = view(c);
+  return ["working", "ask"].includes(v.state) || readJson(path.join(dir, `${c.id}.json`))?.last !== String(v.last);
+});
 // 묻는 작업이 있으면 메인 대화의 상태를 question 으로 둔다. 바뀔 때만 띄우고 걷는다. 메인 대화를 깨우지 않는다.
 // open(글, 뜬 뒤 부를 것) 은 걷는 함수를 준다. 글이 바뀌면 새것이 뜬 뒤에 옛것을 걷는다. 먼저 걷으면 그 틈에 done 이 나가 본 질문이 새 질문으로 다시 뜬다.
 export class AskStatus {
