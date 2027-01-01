@@ -10,7 +10,8 @@ use File::Path qw(make_path);
 
 my $name = basename($0);
 my $here = realpath(dirname($0));
-my ($real) = grep { -x $_ && !-d $_ && realpath(dirname($_)) ne $here } map { "$_/$name" } grep { length } split /:/, $ENV{PATH} // '';
+# 다른 체크아웃·워크트리의 껍데기도 건너뛴다. 진짜로 알고 넘기면 서로를 끝없이 exec 한다.
+my ($real) = grep { -x $_ && !-d $_ && do { my $d = realpath(dirname($_)); $d ne $here && $d !~ m{/heavy-slot/bin$} } } map { "$_/$name" } grep { length } split /:/, $ENV{PATH} // '';
 unless ($real) { print STDERR "$name: command not found\n"; exit 127; }
 
 my $slots = $ENV{HEAVY_SLOTS} // 2;
