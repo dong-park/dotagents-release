@@ -49,6 +49,48 @@ test("대기 스크립트는 셸 문법이 맞고, 터미널이 없으면 바로
   assert.deepEqual([r.status, r.stdout.includes("쉬는 중")], [0, false]);
 });
 
+// 진짜 터미널에서 띄운다. node 에는 pty 가 없어 python3 을 쓴다.
+const PTY = `
+import os, pty, select, signal, sys, time
+def go(how):
+    pid, fd = pty.fork()
+    if pid == 0: os.execv("/bin/sh", ["sh", "-c", sys.argv[1], "sh", "proj", "/bin/echo", "/etc/hosts", "깼다"])
+    out, sent, end = b"", False, time.time() + 5
+    while time.time() < end:
+        if select.select([fd], [], [], 0.05)[0]:
+            try: out += os.read(fd, 9999)
+            except OSError: pass
+        if not sent and b"app=pi" in out:
+            time.sleep(0.2); sent = True
+            if isinstance(how, bytes): os.write(fd, how)
+            else: os.kill(pid, how)
+        if os.waitpid(pid, os.WNOHANG)[0]:
+            while select.select([fd], [], [], 0.05)[0]:
+                try: more = os.read(fd, 9999)
+                except OSError: break
+                if not more: break  # 맥은 끝난 터미널에서 빈 글을 준다
+                out += more
+            os.close(fd)
+            return "woke" if "/etc/hosts 깼다".encode() in out else "ended"
+    os.kill(pid, 9); return "stuck"
+def closed():  # pi 가 정리하는 사이에 칸이 닫혔다. pi 는 HUP 을 받아도 정리를 마친 뒤 셸로 바뀐다
+    pid, fd = pty.fork()
+    if pid == 0:
+        signal.signal(signal.SIGHUP, lambda *_: None)
+        time.sleep(0.4); time.sleep(0.2)
+        os.execv("/bin/sh", ["sh", "-c", sys.argv[1], "sh", "proj", "/bin/echo", "/etc/hosts"])
+    time.sleep(0.2); os.close(fd)
+    for _ in range(60):
+        time.sleep(0.05)
+        if os.waitpid(pid, os.WNOHANG)[0]: return "ended"
+    os.kill(pid, 9); return "stuck"
+print(closed(), *(go(h) for h in [b"\\r", b"abc\\x1b[A\\r", b"\\x03", b"\\x04", signal.SIGTERM, signal.SIGHUP]))
+`;
+test("Enter 로 깨고, Ctrl+C, Ctrl+D, TERM, HUP, 먼저 닫힌 칸에서는 끝난다", () => {
+  const r = spawnSync("python3", ["-c", PTY, SCRIPT], { encoding: "utf8", timeout: 40_000 });
+  assert.equal(r.stdout.trim(), "ended woke woke ended ended ended ended", r.stderr);
+});
+
 // 시계와 신호를 바꿔 끼워, 쉬는 조건 하나씩이 재우기를 막는지 본다.
 function mount(t, { minutes = 120, mode = "tui", file = path.join(tmp, "s.jsonl") } = {}) {
   t.mock.timers.enable({ apis: ["setInterval", "Date"], now: 1e12 });

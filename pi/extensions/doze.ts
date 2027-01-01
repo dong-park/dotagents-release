@@ -17,23 +17,25 @@ const MINUTES = 120;
 const SHELL = "/bin/sh";
 
 // 인자: 안내에 쓸 이름, node, pi, pi 인자…
-// node 가 터미널을 기다리지 않는 모드로 바꿔 놓아 그대로는 read 가 바로 실패한다. 그래서 터미널을 새로 연다.
+// node 가 터미널을 기다리지 않는 모드로 바꿔 놓아 그대로는 read 가 바로 실패한다. 그래서 기다리는 동안은 /dev/tty 를 새로 연다.
+// /dev/ttys012 같은 이름으로 열지 않는다. 정리하는 사이에 칸이 닫혔으면 맥에서는 여는 데서 멈춰 프로세스가 남는다.
 // 폭이 좁으면 줄을 바꾸지 않고 자른다. 잠든 동안 친 글은 깨울 때 버린다. 남겨 두면 pi 입력칸에 들어간다.
 export const SCRIPT = String.raw`
-t=$(tty) && exec <"$t" >"$t" 2>&1 || exit 0
-saved=$(stty -g) || exit 0
+saved=$(stty -g 2>/dev/null) || exit 0
 bye() { stty "$saved"; printf '\033]7501;state=clear\033\\\n'; exit 0; }
 trap bye INT TERM HUP
 name=$1 node=$2 pi=$3
 shift 3
 note='Enter를 누르면 이어집니다'
 while :; do
-  stty -echo
-  printf '\033[H\033[2J\033[?7l💤 쉬는 중 · %s\r\n   %s\r\n\033[?7h\033]0;💤 %s\007\033]7501;state=idle:app=pi\033\\' "$name" "$note" "$name"
-  read -r _ || bye
-  stty -icanon min 0 time 1
-  cat >/dev/null
-  stty "$saved"
+  {
+    stty -echo
+    printf '\033[H\033[2J\033[?7l💤 쉬는 중 · %s\r\n   %s\r\n\033[?7h\033]0;💤 %s\007\033]7501;state=idle:app=pi\033\\' "$name" "$note" "$name"
+    read -r _ || bye
+    stty -icanon min 0 time 1
+    cat >/dev/null
+    stty "$saved"
+  } </dev/tty >/dev/tty 2>&1 || exit 0
   [ -x "$node" ] && [ -f "$pi" ] && exec "$node" "$pi" "$@"
   note='pi를 찾지 못했습니다. 설치를 확인한 뒤 Enter를 누르세요'
 done
