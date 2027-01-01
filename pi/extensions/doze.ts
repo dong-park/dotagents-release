@@ -5,8 +5,10 @@
  * 재우는 법: pi 에 SIGTERM 을 보내 정상 종료를 모두 시키고, 마지막 순간에 같은 프로세스를 작은 셸로 바꾼다(process.execve).
  *   pid 가 그대로라 Rex 가 직접 띄운 칸도 닫히지 않고, zsh 도 명령이 아직 도는 것으로 본다. 깨울 때도 같은 pid 가 다시 pi 가 된다.
  *   ctx.shutdown() 은 쓰지 않는다. 사용자가 끝낸 것으로 보고 Rex 가 가진 「다시 켤 때 이을 명령」을 지운다.
+ * 답이나 오류를 아직 읽지 않은 칸은 재우지 않는다. 읽음은 Rex 에 없고 rexboard 에만 있다. 보드에서 그 칸으로 가거나 m 을 누르면 읽음이 된다.
  * 사람이 Rex 칸에서 연 메인 대화만 재운다. 확실하지 않으면 재우지 않는다.
  */
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -73,6 +75,18 @@ const executable = (file: string) => { try { fs.accessSync(file, fs.constants.X_
 const atEmptyEditor = (tui: any) => tui?.getFocusedComponent?.()?.getText?.() === "";
 const count = (key: string) => (globalThis as any)[Symbol.for(key)]?.();
 
+// 30초마다 본다. 명령을 띄우지 않고 rexboard 가 바뀔 때마다 적는 파일을 읽는다. 파일이나 칸이 없으면 읽지 않은 것으로 본다.
+export function seenInFile(env = process.env, home = os.homedir()): boolean {
+  const file = path.join(env.XDG_STATE_HOME || path.join(home, ".local/state"), "rexboard/state.json");
+  try { return JSON.parse(fs.readFileSync(file, "utf8")).panes[`local/${env.REX_BLOCK}`].seen === true; } catch { return false; }
+}
+// 재우기 직전에 한 번만 묻는다. rexboard 가 꺼져 있었으면 파일이 낡았다. 이 명령은 rexboard 를 켜서 지금 상태를 답한다.
+function seenOnBoard(): boolean {
+  const rows = JSON.parse(execFileSync("rexboard", ["ls", "--json", "--host", "local"], { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] }));
+  const row = rows.find((r: any) => r.block_id === process.env.REX_BLOCK);
+  return row?.seen === true && !row.stale;
+}
+
 export default function (pi: ExtensionAPI) {
   let timer: NodeJS.Timeout | undefined;
   let touched = Date.now();
@@ -89,7 +103,9 @@ export default function (pi: ExtensionAPI) {
     && count("pi-background.running") === 0 && count("pi-background.services") === 0
     // ! 로 직접 돌린 명령은 끝나야 대화에 적힌다.
     && (bang === null || bangs(ctx) > bang)
-    && count("work-side.unsettled") === false;
+    && count("work-side.unsettled") === false
+    // 읽은 때부터 다시 센다.
+    && seenInFile();
 
   const sleep = (ctx: ExtensionContext) => {
     const file = ctx.sessionManager.getSessionFile();
@@ -120,7 +136,8 @@ export default function (pi: ExtensionAPI) {
     const tick = () => {
       const limit = minutesOf(pi.getSettings()) * 60_000;
       if (limit <= 0 || !resting(ctx, tui)) return touch();
-      if (Date.now() - touched >= limit) sleep(ctx);
+      if (Date.now() - touched < limit) return;
+      if (seenOnBoard()) sleep(ctx); else touch();
     };
     const minutes = minutesOf(pi.getSettings());
     timer = setInterval(() => { try { tick(); } catch { touch(); } }, minutes > 0 ? Math.min(30_000, minutes * 15_000) : 30_000);

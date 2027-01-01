@@ -5,7 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import doze, { minutesOf, openedByHand, SCRIPT, wakeArgs } from "./extensions/doze.ts";
+import doze, { minutesOf, openedByHand, SCRIPT, seenInFile, wakeArgs } from "./extensions/doze.ts";
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "doze-"));
 test.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
@@ -91,16 +91,40 @@ test("Enter 로 깨고, Ctrl+C, Ctrl+D, TERM, HUP, 먼저 닫힌 칸에서는 �
   assert.equal(r.stdout.trim(), "ended woke woke ended ended ended ended", r.stderr);
 });
 
+// rexboard 가 적는 파일과 답하는 명령을 흉내 낸다.
+const BOARD = path.join(tmp, ".local/state/rexboard/state.json"), LS = path.join(tmp, "ls.json"), BIN = path.join(tmp, "bin");
+const board = (seen) => { fs.mkdirSync(path.dirname(BOARD), { recursive: true }); fs.writeFileSync(BOARD, JSON.stringify({ v: 1, panes: { "local/block:doze-test": { state: "done", seen }, "local/block:other": { seen: !seen } } })); };
+const ls = (...rows) => fs.writeFileSync(LS, JSON.stringify([{ block_id: "block:other", seen: true }, ...rows]));
+fs.mkdirSync(BIN);
+fs.writeFileSync(path.join(BIN, "rexboard"), `#!/bin/sh\necho "$*" >> "${tmp}/asked"\ncat "${LS}"\n`, { mode: 0o755 });
+const asked = () => { try { return fs.readFileSync(path.join(tmp, "asked"), "utf8").trim().split("\n").length; } catch { return 0; } };
+
+test("읽음을 알 수 없으면 읽지 않은 것이다", () => {
+  const env = { REX_BLOCK: "block:doze-test" };
+  board(true);
+  assert.equal(seenInFile(env, tmp), true);
+  assert.equal(seenInFile({ REX_BLOCK: "block:none" }, tmp), false);
+  assert.equal(seenInFile({ ...env, XDG_STATE_HOME: path.join(tmp, "none") }, tmp), false);
+  board(false);
+  assert.equal(seenInFile(env, tmp), false);
+  fs.writeFileSync(BOARD, "깨진 글");
+  assert.equal(seenInFile(env, tmp), false);
+});
+
 // 시계와 신호를 바꿔 끼워, 쉬는 조건 하나씩이 재우기를 막는지 본다.
 function mount(t, { minutes = 120, mode = "tui", file = path.join(tmp, "s.jsonl") } = {}) {
   t.mock.timers.enable({ apis: ["setInterval", "Date"], now: 1e12 });
   fs.writeFileSync(path.join(tmp, "s.jsonl"), "");
   const sym = (k) => Symbol.for(k), w = { idle: true, pending: false, text: "", running: 0, services: 0, unsettled: false, entries: [], kills: 0, h: {}, minutes };
-  const before = { argv: process.argv, block: process.env.REX_BLOCK, home: process.env.HOME, raw: process.stdin.isRaw };
+  const before = { argv: process.argv, block: process.env.REX_BLOCK, home: process.env.HOME, path: process.env.PATH, xdg: process.env.XDG_STATE_HOME, raw: process.stdin.isRaw };
   const exits = new Set(process.listeners("exit"));
   process.argv = [before.argv[0], before.argv[1]];
   process.env.REX_BLOCK = "block:doze-test";
   process.env.HOME = tmp;
+  process.env.PATH = `${BIN}:${before.path}`;
+  delete process.env.XDG_STATE_HOME;
+  board(true);
+  ls({ block_id: "block:doze-test", seen: true, stale: false });
   for (const k of ["SIDE_CARD", "BOT_ID", "AGENT_MODEL_ROLE", "PI_SESSION_ID"]) { const v = process.env[k]; delete process.env[k]; if (v !== undefined) t.after(() => { process.env[k] = v; }); }
   process.stdin.isRaw = true;
   globalThis[sym("pi-background.running")] = () => w.running;
@@ -113,6 +137,8 @@ function mount(t, { minutes = 120, mode = "tui", file = path.join(tmp, "s.jsonl"
     for (const l of process.listeners("exit")) if (!exits.has(l)) process.off("exit", l); // 시험이 끝날 때 셸로 바뀌지 않게 한다
     process.argv = before.argv;
     process.env.HOME = before.home;
+    process.env.PATH = before.path;
+    if (before.xdg !== undefined) process.env.XDG_STATE_HOME = before.xdg;
     process.stdin.isRaw = before.raw;
     if (before.block === undefined) delete process.env.REX_BLOCK; else process.env.REX_BLOCK = before.block;
   });
@@ -161,6 +187,30 @@ for (const [name, state] of Object.entries(BLOCKS)) test(`재우지 않는다: $
   assert.equal(w.kills, 0);
   w.pass(2);
   assert.equal(w.kills, 1);
+});
+
+test("읽지 않은 답이나 오류가 있으면 재우지 않고, 읽은 때부터 2시간을 센다", (t) => {
+  const w = mount(t), before = asked();
+  board(false);
+  w.pass(600);
+  assert.equal(w.kills, 0);
+  board(true);
+  w.pass(119);
+  assert.equal(w.kills, 0);
+  assert.equal(asked(), before, "시간이 차기 전에는 명령을 띄우지 않는다");
+  w.pass(2);
+  assert.deepEqual([w.kills, asked() - before], [1, 1]);
+});
+
+test("파일은 읽음이어도 rexboard 가 아니라고 하거나 답하지 못하면 재우지 않는다", async (t) => {
+  const mine = { block_id: "block:doze-test", seen: true, stale: false };
+  for (const [name, answer] of [["안 읽음", () => ls({ ...mine, seen: false })], ["칸이 없음", () => ls()], ["낡은 줄", () => ls({ ...mine, stale: true })], ["깨진 답", () => fs.writeFileSync(LS, "x")], ["명령이 없음", () => { process.env.PATH = "/nonexistent"; }]]) await t.test(name, (t) => {
+    const w = mount(t), before = asked();
+    answer();
+    w.pass(230);
+    assert.equal(w.kills, 0);
+    assert.ok(asked() - before <= 1, "한 번 묻고 처음부터 다시 센다");
+  });
 });
 
 test("입력이 오면 다시 센다", (t) => {
