@@ -15,7 +15,7 @@
 #                ~/.codex/AGENTS.md        (← global/AGENTS.md, 전역 지침)
 #   Capy         ~/.capy/drive/user-*/{skills,rules,AGENTS.md} (← scripts/capy-sync.py, 링크가 아닌 사본.
 #                드라이브가 없는 기기는 건너뜀)
-#   pi           ~/.pi/agent/APPEND_SYSTEM.md (← scripts/build-pi-system.sh, 전역 지침 생성 파일.
+#   pi           ~/.pi/agent/APPEND_SYSTEM.md ·skills/planning (← scripts/build-pi-system.sh, 전역 지침 생성 파일.
 #                pi가 없는 기기는 건너뜀. 스킬은 ~/.agents/skills 로 읽는다)
 #                ~/.pi/agent/settings.json (← pi/settings.json 공통값을 합침), ~/.pi/agent/{themes,zentui.json,extensions/{eko24ive-pi-ask.json,linked-images.ts,mermaid-view,rich-answer,quote-copy.ts,compact-paste.ts,auto-compact.ts,provider-limits.ts,cc-transcript.ts,task-title.ts,work-hint.ts,plan-graph.ts,agent-status.ts,pi-sessions.ts,model-fallback,background,slack-guard,heavy-slot,lean-start.ts},bin/pi-role,auto-compact.json} (← pi/, pi-config)
 #
@@ -592,7 +592,7 @@ fi
 # --- 3c. pi ---------------------------------------------------------------------
 # pi는 ~/.claude/CLAUDE.md 와 rules/ 를 읽지 않는다. 전역 지침을 합쳐 APPEND_SYSTEM.md 를 만든다.
 # 여러 파일을 합친 생성 파일이라 링크하지 않는다. sync 때마다 다시 만든다.
-# 스킬은 pi가 ~/.agents/skills 에서 읽는다 (agents 행).
+# 스킬은 pi가 ~/.agents/skills 에서 읽는다 (agents 행). 계획 규칙 전문만 $PI_DIR/skills/planning 에 만든다.
 
 step "3c/5 pi ($PI_DIR)"
 
@@ -603,8 +603,9 @@ elif [ ! -d "$PI_DIR" ]; then
 else
   if component_enabled instructions; then
     pi_args=(); [ "$DRY" = 1 ] && pi_args+=(--dry-run); [ "$FORCE" = 1 ] && pi_args+=(--force)
+    note_created "$PI_DIR/skills/planning"
     CC_DIR="$CC_DIR" PI_CODING_AGENT_DIR="$PI_DIR" bash "$CC_DIR/scripts/build-pi-system.sh" ${pi_args[@]+"${pi_args[@]}"} \
-      || warn "pi APPEND_SYSTEM.md 생성 실패 (see above)"
+      || warn "pi APPEND_SYSTEM.md·planning 스킬 생성 실패 (see above)"
   else
     info "pi instructions: skipped (not in --components)"
   fi
@@ -760,7 +761,7 @@ if agent_enabled cursor; then
   fi
 fi
 if agent_enabled pi && [ -d "$PI_DIR" ]; then
-  component_enabled instructions && echo "    pi       $PI_DIR/APPEND_SYSTEM.md (생성 파일)"
+  component_enabled instructions && echo "    pi       $PI_DIR/{APPEND_SYSTEM.md,skills/planning} (생성 파일)"
   component_enabled pi-config && echo "    pi       $PI_DIR/{$(echo $PI_LINKS | tr ' ' ',')} → $CC_DIR/pi, settings.json ← 공통값 합침"
 fi
 if component_enabled skills; then
