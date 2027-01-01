@@ -89,7 +89,7 @@ Capy는 개인 드라이브(`~/.capy/drive/user-*`)의 `AGENTS.md`와 `skills/`�
 |---|---|
 | `skills/` | 스킬 14개. `npx skills add`도 이 폴더를 읽는다 |
 | `global/AGENTS.md`, `rules/`, `output-styles/` | 전역 작업 원칙, 계획·검증 규칙, 문장 규칙 |
-| `pi/` | pi 확장 19개, 테마, 설정 공통값, `pi-role` |
+| `pi/` | pi 확장 20개, 테마, 설정 공통값, `pi-role` |
 | `tools/` | `q`, `q2`, `term`, `bot` 같은 명령과 선택 도구 |
 | `hooks/` | Claude Code 상태 줄, 서브에이전트 화법 |
 | `scripts/` | 설치가 부르는 동기화 스크립트와 시험 |
@@ -139,6 +139,7 @@ Capy는 개인 드라이브(`~/.capy/drive/user-*`)의 `AGENTS.md`와 `skills/`�
 | `cc-transcript` | pi 대화 화면을 Claude Code처럼 블록 사이 한 줄로 보여 준다 |
 | `compact-paste` | 붙인 이미지 경로와 긴 글을 짧게 보여 준다 |
 | `heavy-slot` | 시험, 타입 검사, 번들, 빌드를 맥 전체에서 동시에 2개까지만 돌리고 나머지는 차례를 기다리게 한다. `HEAVY_SLOTS`로 개수를 바꾼다 |
+| `lean-start` | 가끔 쓰는 것을 새 대화의 첫 요청에서 뺀다. 화면 조작 도구(`@nredd/pi-computer-use`)는 모델이 `computer_enable`을 부르면 켜진다. 파일 위쪽 `HIDDEN_SKILLS`의 스킬은 목록에 없고 `/skill:<이름>`으로 부른다. 한 줄을 지우면 다시 보인다 |
 | `linked-images` | 답에 링크로 적은 로컬 이미지를 답 아래에 띄운다 |
 | `mermaid-view` | mermaid 블록을 그림으로 보여 준다 |
 | `model-fallback` | 모델 한도에 걸리면 역할의 다음 모델로 잇는다 |
