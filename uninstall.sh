@@ -9,7 +9,7 @@
 #                ~/.claude/rules·dotagents-global.md 링크와 CLAUDE.md의 @dotagents-global.md 줄
 #   Cursor       ~/.cursor/agents 링크, ~/.cursor/skills/<name> 링크
 #   Grok·Gemini·Codex·shared   <skills root>/<name> 링크, ~/.codex/hooks·AGENTS.md 링크
-#   pi           ~/.pi/agent/APPEND_SYSTEM.md — 첫 줄이 dotagents 생성 표시일 때만 지운다
+#   pi           ~/.pi/agent/{APPEND_SYSTEM.md,skills/planning/SKILL.md} — dotagents 생성 표시가 있을 때만 지운다
 #                ~/.pi/agent/{themes,zentui.json,extensions/{eko24ive-pi-ask.json,linked-images.ts,quote-copy.ts,compact-paste.ts,auto-compact.ts,provider-limits.ts,cc-transcript.ts,task-title.ts,model-fallback},bin/pi-role,auto-compact.json} 링크 (pi-config)
 #   명령         ~/.local/bin/{dotagents,term,q2,q2d} 링크 (bin)
 #   셸           ~/.zshrc·~/.bashrc 의 「# dotagents update-check」 줄
@@ -248,7 +248,7 @@ if agent_enabled capy; then
   python3 "$CC_DIR/scripts/capy-sync.py" remove --components "$COMPONENTS" ${capy_args[@]+"${capy_args[@]}"}
 fi
 
-# pi 지침은 링크가 아니라 생성 파일이다. 첫 줄 표시로 우리 파일인지 가린다.
+# pi 지침은 링크가 아니라 생성 파일이다. 생성 표시로 우리 파일인지 가린다.
 if agent_enabled pi && component_enabled instructions; then
   pi_md="$PI_DIR/APPEND_SYSTEM.md"
   if [ ! -e "$pi_md" ]; then
@@ -260,6 +260,18 @@ if agent_enabled pi && component_enabled instructions; then
     restore_backup "$pi_md"
   else
     info "$pi_md 는 직접 만든 파일이다 — 남긴다"
+  fi
+  pi_skill="$PI_DIR/skills/planning/SKILL.md"
+  if [ ! -e "$pi_skill" ]; then
+    :
+  elif grep -qxF -- "$PI_MARKER" "$pi_skill"; then
+    run rm "$pi_skill"
+    REMOVED=$((REMOVED + 1))
+    ok "$VERB: $pi_skill (생성 파일)"
+    restore_backup "$pi_skill"
+    [ "$DRY" = 1 ] || rmdir "$(dirname "$pi_skill")" 2>/dev/null || true
+  else
+    info "$pi_skill 는 직접 만든 파일이다 — 남긴다"
   fi
 fi
 
