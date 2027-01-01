@@ -39,7 +39,7 @@ description: 조사·스펙·전후 비교 내용을 1~2분 세로 쇼츠 영상
 - 요소는 `useAt(id)(줄, 초)`로 그 줄이 시작할 때 나타나게 맞춘다. 고정 프레임 수로 맞추면 대본을 고칠 때 어긋난다.
 - 장면 끝 전에 모든 요소가 나와야 한다. `at(줄, 초)`의 초가 그 줄 길이를 넘지 않게 둔다.
 - 글자는 제목 92px, 본문 40~50px 이상이다. 내용은 위 470px 부터 자막 위까지 둔다.
-- Remotion 문법과 기능은 `remotion-best-practices` 스킬을 본다.
+- Remotion 문법과 기능은 `~/.agents/skills/remotion-best-practices/SKILL.md`를 읽는다. 스킬 목록에 없어도 파일은 있다.
 
 ## 점검과 보고
 
