@@ -139,7 +139,6 @@ Capy는 개인 드라이브(`~/.capy/drive/user-*`)의 `AGENTS.md`와 `skills/`�
 | `cc-transcript` | pi 대화 화면을 Claude Code처럼 블록 사이 한 줄로 보여 준다 |
 | `compact-paste` | 붙인 이미지 경로와 긴 글을 짧게 보여 준다 |
 | `doze` | 2시간 쉰 메인 대화의 pi를 끄고 그 칸에 안내 두 줄만 남긴다. Enter를 누르면 같은 대화가 그 자리에서 이어진다. 사람이 Rex 칸에서 연 대화만 재운다. 답이나 오류를 아직 읽지 않은 칸은 재우지 않는다. rexboard에서 그 칸으로 가거나 `m`을 누르면 읽음이 되고, 그때부터 2시간을 센다. 시간은 `~/.pi/agent/settings.json`의 `"doze": { "minutes": 120 }`으로 바꾼다. 0이면 재우지 않는다. 이미 켠 pi는 `/reload` 뒤에 새 값을 쓴다 |
-| `heavy-slot` | 시험, 타입 검사, 번들, 빌드를 맥 전체에서 동시에 2개까지만 돌리고 나머지는 차례를 기다리게 한다. `HEAVY_SLOTS`로 개수를 바꾼다 |
 | `lean-start` | 가끔 쓰는 것을 새 대화의 첫 요청에서 뺀다. 화면 조작 도구(`@nredd/pi-computer-use`)는 모델이 `computer_enable`을 부르면 켜진다. 파일 위쪽 `HIDDEN_SKILLS`의 스킬은 목록에 없고 `/skill:<이름>`으로 부른다. 한 줄을 지우면 다시 보인다 |
 | `linked-images` | 답에 링크로 적은 로컬 이미지를 답 아래에 띄운다 |
 | `mermaid-view` | mermaid 블록을 그림으로 보여 준다 |
